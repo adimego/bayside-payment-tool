@@ -16,7 +16,20 @@ setTaxTable(JSON.parse(readFileSync(new URL('../data/tax-rates.json', import.met
 const inventory = JSON.parse(readFileSync(new URL('../data/inventory.json', import.meta.url))).vehicles;
 
 const priced = inventory.filter((v) => v.price);
-const compass = inventory.find((v) => v.stock === 'ST508330A');
+
+// Quote-math tests use this fixture so a missing unit in the live vAuto feed
+// cannot fail the daily import.
+const fixtureUsedJeepSuv = {
+  stock: 'FIXCOMP1',
+  name: '2021 Jeep Compass Latitude',
+  year: 2021,
+  make: 'Jeep',
+  model: 'Compass',
+  trim: 'Latitude',
+  type: 'SUV',
+  condition: 'Used',
+  price: 18995,
+};
 
 function answerAll(path, inv = inventory) {
   let state = freshState();
@@ -151,20 +164,20 @@ test('types and makes are derived from inventory and respect earlier filters', (
 });
 
 test('findMatches payments equal buildQuote for the same vehicle and deal', () => {
-  assert.ok(compass && compass.price);
+  const sample = [fixtureUsedJeepSuv];
   const answers = {
     mode: 'browse', condition: 'Used', type: 'SUV', make: 'Jeep',
     tier: 'Excellent', down: 5000, trade: false, zip: '20601',
   };
-  const { matches, deal } = findMatches(inventory, answers, { limit: 20 });
-  const row = matches.find((m) => m.vehicle.stock === 'ST508330A');
-  assert.ok(row, 'Compass should be in used Jeep SUV matches');
+  const { matches, deal } = findMatches(sample, answers, { limit: 20 });
+  const row = matches.find((m) => m.vehicle.stock === fixtureUsedJeepSuv.stock);
+  assert.ok(row, 'fixture vehicle should be in used Jeep SUV matches');
   const direct = buildQuote({
     ...deal,
-    vautoPrice: compass.price,
-    condition: compass.condition,
-    year: compass.year,
-    name: compass.name,
+    vautoPrice: fixtureUsedJeepSuv.price,
+    condition: fixtureUsedJeepSuv.condition,
+    year: fixtureUsedJeepSuv.year,
+    name: fixtureUsedJeepSuv.name,
   });
   assert.equal(row.quote.payment, direct.payment);
   assert.equal(row.quote.outTheDoor, direct.outTheDoor);
@@ -245,7 +258,13 @@ test('military rebate applies only to new vehicles in chat matches', () => {
 });
 
 test('trade equity and ZIP tax change the payment the same way the vehicle page would', () => {
-  const car = { vautoPrice: compass.price, condition: compass.condition, year: compass.year, name: compass.name };
+  const sample = [fixtureUsedJeepSuv];
+  const car = {
+    vautoPrice: fixtureUsedJeepSuv.price,
+    condition: fixtureUsedJeepSuv.condition,
+    year: fixtureUsedJeepSuv.year,
+    name: fixtureUsedJeepSuv.name,
+  };
   const answers = {
     mode: 'browse', condition: 'Used', type: 'SUV', make: 'Jeep',
     tier: 'Good', down: 0, trade: true, tradeValue: 5000, tradePayoff: 1000, zip: '20601',
@@ -256,8 +275,9 @@ test('trade equity and ZIP tax change the payment the same way the vehicle page 
   const md = { ...deal };
   applyZipToDeal(md, '20601');
   const page = buildQuote({ ...md, ...car });
-  const { matches } = findMatches(inventory, answers, { limit: 20 });
-  const row = matches.find((m) => m.vehicle.stock === 'ST508330A');
+  const { matches } = findMatches(sample, answers, { limit: 20 });
+  const row = matches.find((m) => m.vehicle.stock === fixtureUsedJeepSuv.stock);
+  assert.ok(row, 'fixture vehicle should be in used Jeep SUV matches');
   assert.equal(row.quote.payment, page.payment);
   assert.ok(row.quote.outOfState);
   assert.equal(row.quote.tradeEquity, 4000);
