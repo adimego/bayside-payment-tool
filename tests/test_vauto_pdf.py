@@ -291,5 +291,22 @@ class AttachmentWalk(unittest.TestCase):
         self.assertEqual(atts[1]['ext'], '.xlsx')
 
 
+class AlreadyImported(unittest.TestCase):
+    def test_matches_only_the_state_file_message_id(self):
+        mid = '<today@example.com>'
+        self.assertTrue(email_import.already_imported(mid, mid))
+        self.assertTrue(email_import.already_imported('  ' + mid + '  ', mid))
+
+    def test_label_alone_does_not_skip_a_retry(self):
+        # A failed import can label the Gmail message before the state file
+        # is committed. That labeled message must still be imported on retry.
+        mid = '<today@example.com>'
+        yesterday = '<yesterday@example.com>'
+        self.assertFalse(email_import.already_imported(mid, yesterday))
+        self.assertFalse(email_import.already_imported(mid, None))
+        self.assertFalse(email_import.already_imported('', yesterday))
+        self.assertFalse(email_import.already_imported(None, None))
+
+
 if __name__ == '__main__':
     unittest.main()

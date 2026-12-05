@@ -16,6 +16,8 @@ or the inventory would not change.
 
 Processed mail is tagged with the Gmail label "vAuto-imported" and
 recorded in data/vauto-import-state.json so a report is never imported twice.
+The state file is the source of truth: the label is applied before tests and
+the inventory commit, so a label alone must not skip a retry.
 """
 from __future__ import annotations
 
@@ -393,6 +395,18 @@ def mark_processed(user, password, uid):
             pass
 
 
+def already_imported(message_id, processed_id):
+    """True only when this message is recorded in vauto-import-state.json.
+
+    The Gmail vAuto-imported label is applied during the import step, before
+    tests and the inventory commit. A test failure can leave the label on the
+    message without a commit, so the label alone must not skip a retry.
+    """
+    mid = (message_id or '').strip()
+    pid = (processed_id or '').strip()
+    return bool(mid and pid and mid == pid)
+
+
 def find_latest_report(user, password, since_days, work_dir, processed_id=None):
     client = connect_imap(user, password)
     try:
@@ -408,7 +422,7 @@ def find_latest_report(user, password, since_days, work_dir, processed_id=None):
             if msg is None:
                 continue
             mid = (msg.get('Message-ID') or '').strip()
-            already = PROCESSED_LABEL in labels or (processed_id and mid and mid == processed_id)
+            already = already_imported(mid, processed_id)
             atts = list(iter_attachments(msg))
             if not atts:
                 continue
@@ -484,7 +498,7 @@ def main():
             set_github_output('imported', 'no')
             return 0
         if report['already']:
-            log('no report')
+            log(f"already imported {report.get('filename') or report.get('subject') or 'report'}")
             set_github_output('imported', 'no')
             return 0
 
