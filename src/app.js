@@ -1,16 +1,16 @@
 // Bayside payment tool UI (phase 1: static, reads data/inventory.json).
-import { buildQuote, TIERS, TERMS, LINKS, DISCLAIMERS, PROCESSING_FEE, REGISTRATION, TAX_RATE, MILITARY_REBATE, isUsedVehicle, maxTermForYear, clampTerm, termCapNote } from './quote.js';
-import { setTaxTable, lookupJurisdiction, zipHint, applyZipToDeal, applyTaxPercentToDeal, formatTaxInputPct } from './tax.js';
-import { websiteUrl, similarVehicles, findByPaymentGoal, searchInventory, vehiclePhotoHtml } from './inventory.js';
-import { VEHICLE_TYPES } from './vauto-parse.js';
-import { rankSuggestions } from './ai-hook.js';
-import { initStaffAuth, onStaffChange, isApprovedStaff } from './staff.js';
-import { renderStaff, renderAdmin, renderSharedQuote, bindSaveQuote, updateStaffNav } from './staff-ui.js';
-import { parseShareSlug } from './share.js';
-import { CUSTOM_FORM_PATH, CUSTOM_QUOTE_PATH, validateCustomVehicle, parseCustomVehicle, customQuoteHash, writeCustomVehicle, readCustomVehicle, isCustomVehicle } from './custom-vehicle.js';
-import { DOWN_CHIPS, normalizeDown, dealSummary, shopHintText } from './deal.js';
-import { initChat } from './chat-ui.js';
-import { ADS, interleaveAds, quoteAds, adCardHtml, initAds } from './ads.js';
+import { buildQuote, TIERS, TERMS, LINKS, DISCLAIMERS, PROCESSING_FEE, REGISTRATION, TAX_RATE, MILITARY_REBATE, isUsedVehicle, maxTermForYear, clampTerm, termCapNote } from './quote.js?v=f2aacc3';
+import { setTaxTable, lookupJurisdiction, zipHint, applyZipToDeal, applyTaxPercentToDeal, formatTaxInputPct } from './tax.js?v=f2aacc3';
+import { websiteUrl, similarVehicles, findByPaymentGoal, searchInventory, vehiclePhotoHtml } from './inventory.js?v=f2aacc3';
+import { VEHICLE_TYPES } from './vauto-parse.js?v=f2aacc3';
+import { rankSuggestions } from './ai-hook.js?v=f2aacc3';
+import { initStaffAuth, onStaffChange, isApprovedStaff } from './staff.js?v=f2aacc3';
+import { renderStaff, renderAdmin, renderSharedQuote, bindSaveQuote, updateStaffNav } from './staff-ui.js?v=f2aacc3';
+import { parseShareSlug } from './share.js?v=f2aacc3';
+import { CUSTOM_FORM_PATH, CUSTOM_QUOTE_PATH, validateCustomVehicle, parseCustomVehicle, customQuoteHash, writeCustomVehicle, readCustomVehicle, isCustomVehicle } from './custom-vehicle.js?v=f2aacc3';
+import { DOWN_CHIPS, normalizeDown, dealSummary, shopHintText } from './deal.js?v=f2aacc3';
+import { initChat } from './chat-ui.js?v=f2aacc3';
+import { ADS, interleaveAds, quoteAds, adCardHtml, initAds } from './ads.js?v=f2aacc3';
 
 const app = document.getElementById('app');
 let inventory = [];

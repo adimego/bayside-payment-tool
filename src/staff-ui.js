@@ -17,11 +17,11 @@ import {
   adminListQuotes,
   adminSetStatus,
   adminDeactivate,
-} from './staff.js';
-import { vehiclePhotoHtml } from './inventory.js';
-import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js';
-import { customQuoteHash } from './custom-vehicle.js';
-import { LINKS } from './quote.js';
+} from './staff.js?v=f2aacc3';
+import { vehiclePhotoHtml } from './inventory.js?v=f2aacc3';
+import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js?v=f2aacc3';
+import { customQuoteHash } from './custom-vehicle.js?v=f2aacc3';
+import { LINKS } from './quote.js?v=f2aacc3';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
