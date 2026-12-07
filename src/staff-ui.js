@@ -22,8 +22,10 @@ import {
   adminSetRoles,
   listNotifyPrefs,
   setNotifyPrefs,
+  listSmsCarriers,
+  setTextPrefs,
 } from './staff.js';
-import { ROLES, rolesForProfile } from './recon-core.js';
+import { ROLES, rolesForProfile, normalizeMobile, isValidMobile } from './recon-core.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js';
 import { customQuoteHash } from './custom-vehicle.js';
@@ -31,6 +33,72 @@ import { LINKS } from './quote.js';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 
+
+
+function textPrefsForm(userId, pref, carriers) {
+  const phone = pref?.mobile_phone || '';
+  const carrier = pref?.sms_carrier || '';
+  const on = Boolean(pref?.text_alerts);
+  const ready = isValidMobile(phone) && Boolean(carrier);
+  const options = ['<option value="">Choose a carrier</option>'].concat((carriers || []).map((c) => {
+    const disabled = c.enabled ? '' : ' disabled';
+    const note = c.enabled ? '' : ' (unavailable)';
+    return `<option value="${esc(c.id)}"${c.id === carrier ? ' selected' : ''}${disabled}>${esc(c.label)}${note}</option>`;
+  }));
+  const notes = (carriers || []).filter((c) => c.note).map((c) => `${esc(c.label)}: ${esc(c.note)}`).join(' ');
+  return `<form class="rc-form text-prefs" data-text-for="${esc(userId)}">
+      <label>Mobile number
+        <input name="phone" inputmode="tel" maxlength="16" autocomplete="tel" value="${esc(phone)}" placeholder="10-digit number">
+      </label>
+      <label>Carrier
+        <select name="carrier">${options.join('')}</select>
+      </label>
+      <label class="role-box"><input type="checkbox" name="text_alerts"${on ? ' checked' : ''}${ready ? '' : ' disabled'}> Text alerts</label>
+      <button class="btn small" type="submit">Save text alerts</button>
+      <span class="roles-msg hint" role="status"></span>
+      <p class="hint">Text alerts are off until a 10-digit number and a carrier are saved. A text is sent only when the matching email switch above is also on.</p>
+      ${notes ? `<p class="hint">${notes}</p>` : ''}
+    </form>`;
+}
+
+function bindTextPrefs(root) {
+  if (!root) return;
+  root.addEventListener('input', (e) => {
+    const form = e.target.closest('form[data-text-for]');
+    if (!form) return;
+    const phone = form.elements.phone?.value || '';
+    const carrier = form.elements.carrier?.value || '';
+    const box = form.elements.text_alerts;
+    const ready = isValidMobile(phone) && Boolean(carrier);
+    if (box) {
+      box.disabled = !ready;
+      if (!ready) box.checked = false;
+    }
+  });
+  root.addEventListener('change', (e) => {
+    if (e.target?.name === 'carrier') e.target.form?.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  root.addEventListener('submit', async (e) => {
+    const form = e.target.closest('form[data-text-for]');
+    if (!form) return;
+    e.preventDefault();
+    const msg = form.querySelector('.roles-msg');
+    const phoneRaw = form.elements.phone?.value || '';
+    const carrier = form.elements.carrier?.value || '';
+    const want = form.elements.text_alerts?.checked === true;
+    if (phoneRaw.trim() && !isValidMobile(phoneRaw)) {
+      if (msg) msg.textContent = 'Enter a 10-digit mobile number.';
+      return;
+    }
+    const phone = normalizeMobile(phoneRaw);
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    if (msg) msg.textContent = 'Saving…';
+    const { error } = await setTextPrefs(form.dataset.textFor, phone || null, carrier || null, want);
+    if (btn) btn.disabled = false;
+    if (msg) msg.textContent = error ? errText(error, 'Could not save.') : 'Saved';
+  });
+}
 
 function notifyBoxes(userId, pref) {
   const shop = Boolean(pref?.shop_stage);
@@ -280,7 +348,7 @@ async function renderMyQuotes(app) {
       </div>
     </div>
     <div class="card" id="mq-notify-card">
-      <h2>Email notifications</h2>
+      <h2>Notifications</h2>
       <p class="hint">Shop stage emails go out when a vehicle enters CDJR Shop or CDJR Shop Approved. Approval request emails go out when a vehicle enters Pending Approval. Admins are not sent Shop emails unless that box is on.</p>
       <div id="mq-notify"><p class="hint">Loading…</p></div>
     </div>
@@ -299,8 +367,10 @@ async function renderMyQuotes(app) {
     notifyEl.innerHTML = `<p class="form-msg err">${esc(errText(prefErr, 'Could not load notification settings.'))}</p>`;
   } else {
     const mine = (prefRows || []).find((row) => row.user_id === p.id) || { shop_stage: false, approval_request: false };
-    notifyEl.innerHTML = notifyBoxes(p.id, mine);
+    const { data: carriers } = await listSmsCarriers();
+    notifyEl.innerHTML = notifyBoxes(p.id, mine) + textPrefsForm(p.id, mine, carriers || []);
     bindNotifyToggles(notifyEl);
+    bindTextPrefs(notifyEl);
   }
 
   const { data, error } = await listMyQuotes();
@@ -483,11 +553,12 @@ export async function renderAdmin(app) {
       <div id="ad-quotes"></div>
     </div>`;
 
-  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }] = await Promise.all([
+  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: carriers, error: cErr }] = await Promise.all([
     adminListProfiles(),
     adminListQuotes(),
     adminListRoles(),
     listNotifyPrefs(),
+    listSmsCarriers(),
   ]);
   const pendingEl = document.getElementById('ad-pending');
   const staffEl = document.getElementById('ad-staff');
@@ -516,7 +587,8 @@ export async function renderAdmin(app) {
         ${ROLES.map((role) => `<label class="role-box"><input type="checkbox" data-role="${role.id}"${have.includes(role.id) ? ' checked' : ''}${role.id === 'admin' && r.id === myId ? ' disabled title="You cannot remove your own Admin role."' : ''}> ${role.label}</label>`).join('')}
         <span class="roles-msg hint" role="status"></span>
       </fieldset>
-      ${notifyBoxes(r.id, pref)}`;
+      ${notifyBoxes(r.id, pref)}
+      ${textPrefsForm(r.id, pref, carriers || [])}`;
   };
   staffEl.innerHTML = ((rErr || nErr) ? `<p class="form-msg err">${esc(errText(rErr || nErr))}</p>` : '') + profiles.map((r) => `
     <article class="qrow">
@@ -545,6 +617,7 @@ export async function renderAdmin(app) {
     }
   });
   bindNotifyToggles(staffEl);
+  bindTextPrefs(staffEl);
 
   if (qErr) quotesEl.innerHTML = `<p class="form-msg err">${esc(errText(qErr))}</p>`;
   else {

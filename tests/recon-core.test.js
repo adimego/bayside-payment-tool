@@ -4,6 +4,7 @@ import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
   isArchived, archiveReason, archiveLeftAt, archiveVehicles,
+  normalizeMobile, isValidMobile, smsAlertText,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
   queueSummary, buildTimeline, formatStamp, overrideTargets, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
@@ -280,4 +281,26 @@ test('archive search matches stock, VIN, year, make, or model, newest departure 
   assert.equal(archiveVehicles(list, { text: '2020' }).length, 3);
   assert.equal(archiveVehicles(list, { text: 'missing' }).length, 0);
   assert.equal(archiveVehicles(list.filter((x) => x.stock === 'A1'), { text: '' })[0].left_reason, 'Sold');
+});
+
+test('mobile numbers normalize to 10 digits', () => {
+  assert.equal(normalizeMobile('(540) 555-0123'), '5405550123');
+  assert.equal(normalizeMobile('1-540-555-0123'), '5405550123');
+  assert.equal(normalizeMobile(''), '');
+  assert.equal(isValidMobile('5405550123'), true);
+  assert.equal(isValidMobile('540-555-0123'), true);
+  assert.equal(isValidMobile('555-0123'), false);
+  assert.equal(isValidMobile('25405550123'), false);
+});
+
+test('text alerts stay short, plain, and have no link', () => {
+  const text = smsAlertText({ year: 2019, make: 'Ram', model: '1500', stock: 'A1234', stage: 'Pending Approval' });
+  assert.equal(text, 'Bayside Recon: 2019 Ram 1500 #A1234 entered Pending Approval');
+  assert.ok(text.length <= 140);
+  assert.ok(!/https?:/i.test(text));
+  const long = smsAlertText({
+    year: 2019, make: 'Ram', model: '1500 '.repeat(30), stock: 'A1234', stage: 'CDJR Shop Approved',
+  });
+  assert.ok(long.length <= 140);
+  assert.ok(long.endsWith('...'));
 });

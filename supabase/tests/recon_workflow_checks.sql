@@ -311,6 +311,45 @@ begin
     ('Shop reads only their own notification preferences', '1', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_get_notify_prefs()')),
     ('Admin reads every approved user''s notification preferences', 'true', (pg_temp.val('authenticated', adm, 'select count(*) from public.recon_get_notify_prefs()')::int >= 4)::text);
 
+  -- Text alerts. Recipient checks call recon_stage_texts only; nothing is sent.
+  insert into res (label, expect, outcome) values
+    ('Text alerts default off', '0', (select count(*)::text from public.recon_notify_prefs where text_alerts)),
+    ('A short phone number is rejected', 'ERR 22023', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, false)', ua, '555-0123', 'verizon'))),
+    ('AT&T cannot be chosen for text alerts', 'ERR 22023', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, false)', ua, '5405550101', 'att'))),
+    ('Text alerts cannot be turned on without a number and carrier', 'ERR 22023', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ua, '', ''))),
+    ('Shop can save their own mobile number and carrier', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ua, '(540) 555-0101', 'verizon'))),
+    ('Shop cannot save another user''s text alerts', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ub, '5405550102', 'tmobile'))),
+    ('Sales cannot save another user''s text alerts', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ua, '5405550103', 'verizon'))),
+    ('Admin can save another user''s text alerts', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ub, '5405550102', 'tmobile')));
+
+  insert into res (label, expect, outcome) values
+    ('Saved mobile is stored as 10 digits', '5405550101', (select mobile_phone from public.recon_notify_prefs where user_id = ua)),
+    ('Shop sees only their own number', '1', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_get_notify_prefs() where mobile_phone is not null')),
+    ('Sales sees only their own number, which is unset', '0', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_get_notify_prefs() where mobile_phone is not null')),
+    ('Admin sees the saved mobile numbers', '2', pg_temp.val('authenticated', adm, 'select count(*) from public.recon_get_notify_prefs() where mobile_phone is not null')),
+    ('Direct reads of notification preferences are denied', 'ERR 42501', pg_temp.try('authenticated', adm, 'select mobile_phone from public.recon_notify_prefs')),
+    ('The carrier list does not expose gateway domains', '0', pg_temp.val('authenticated', ua, $q$select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'recon_sms_carriers'$q$));
+
+  -- ua opted out of Shop emails earlier, so a text must not go either.
+  insert into res (label, expect, outcome) values
+    ('A Shop user opted out of Shop emails is left out of Shop texts', 'false', (private.recon_stage_texts('CDJR Shop') @> array['5405550101@vtext.com'])::text);
+  perform pg_temp.try('authenticated', ua, format('select public.recon_set_notify_prefs(%L, true, true)', ua));
+  insert into res (label, expect, outcome) values
+    ('A Shop user with text alerts and the Shop email switch on gets a Shop text', 'true', (private.recon_stage_texts('CDJR Shop') @> array['5405550101@vtext.com'])::text),
+    ('The same Shop user gets a CDJR Shop Approved text', 'true', (private.recon_stage_texts('CDJR Shop Approved') @> array['5405550101@vtext.com'])::text),
+    ('A Shop user is not texted for Pending Approval', 'false', (private.recon_stage_texts('Pending Approval') @> array['5405550101@vtext.com'])::text);
+
+  -- ub is an Approver whose approval email switch was turned off earlier.
+  insert into res (label, expect, outcome) values
+    ('An Approver opted out of approval emails is left out of approval texts', 'false', (private.recon_stage_texts('Pending Approval') @> array['5405550102@tmomail.net'])::text);
+  perform pg_temp.try('authenticated', adm, format('select public.recon_set_notify_prefs(%L, false, true)', ub));
+  insert into res (label, expect, outcome) values
+    ('An Approver with text alerts and the approval email switch on gets an approval text', 'true', (private.recon_stage_texts('Pending Approval') @> array['5405550102@tmomail.net'])::text);
+
+  perform pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, false)', ua, '5405550101', 'verizon'));
+  insert into res (label, expect, outcome) values
+    ('Turning text alerts off stops the Shop text', 'false', (private.recon_stage_texts('CDJR Shop') @> array['5405550101@vtext.com'])::text);
+
 
   -- Archive, saved quotes, and inventory sync ---------------------------------
   ar1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('AR-SOLD', '1C4ARSOLD00000001', 2022, 'Jeep', 'Grand Cherokee', 'Limited')->>'id'$q$)::uuid;

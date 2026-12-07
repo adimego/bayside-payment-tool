@@ -345,3 +345,25 @@ export function sheetItems(rows) {
     .sort((a, b) => (Date.parse(a.completed_at) || 0) - (Date.parse(b.completed_at) || 0) || String(a.description).localeCompare(b.description));
 }
 
+/** Digits only. A leading US country code is dropped. Returns null when blank, or throws nothing — caller checks length. */
+export function normalizeMobile(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+  return digits;
+}
+
+export function isValidMobile(phone) {
+  return /^\d{10}$/.test(normalizeMobile(phone));
+}
+
+/** Short plain-text alert, kept under 140 characters, with no link. */
+export function smsAlertText({ year, make, model, stock, stage } = {}) {
+  const vehicle = [year, make, model].map((part) => (part == null ? '' : String(part).trim())).filter(Boolean).join(' ');
+  const stockNo = String(stock || '').trim();
+  const stageName = String(stage || '').trim() || 'a new stage';
+  const unit = [vehicle, stockNo ? `#${stockNo}` : ''].filter(Boolean).join(' ') || 'a vehicle';
+  let text = `Bayside Recon: ${unit} entered ${stageName}`;
+  if (text.length > 140) text = `${text.slice(0, 137).trimEnd()}...`;
+  return text;
+}

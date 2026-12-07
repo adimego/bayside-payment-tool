@@ -222,3 +222,18 @@ export async function setNotifyPrefs(userId, shopStage, approvalRequest) {
     p_approval: approvalRequest,
   });
 }
+
+export async function listSmsCarriers() {
+  return supabase.rpc('recon_sms_carriers');
+}
+
+// Saves the mobile number, carrier, and Text alerts switch. Admins may pass
+// any user id; everyone else can only update their own row.
+export async function setTextPrefs(userId, phone, carrier, textAlerts) {
+  return supabase.rpc('recon_set_text_prefs', {
+    p_user: userId,
+    p_phone: phone || null,
+    p_carrier: carrier || null,
+    p_text_alerts: Boolean(textAlerts),
+  });
+}
