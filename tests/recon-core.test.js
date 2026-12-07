@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
+  formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
+  queueSummary, buildTimeline, formatStamp,
 } from '../src/recon-core.js';
 
 const v = (stock, stage, entered, extra = {}) => ({
@@ -81,12 +83,100 @@ test('roles: several at once, and admin still comes from profiles.role', () => {
   assert.deepEqual(rolesForProfile({ id: 'u3', role: 'admin', status: 'denied' }, rows), []);
 });
 
-test('move action: only the first move is a button; the rest wait for approvals', () => {
+test('move action follows the stage and the lines on the ticket', () => {
   assert.equal(moveAction({ stage: 'New Arrival', canShop: true }).enabled, true);
   assert.equal(moveAction({ stage: 'New Arrival', canShop: false }).enabled, false);
-  for (const stage of ['CDJR Shop', 'Pending Approval', 'CDJR Shop Approved', 'Frontline Ready']) {
-    assert.equal(moveAction({ stage, canShop: true }).enabled, false);
-  }
+  // CDJR Shop: Request approval needs Shop and at least one pending line
+  assert.equal(moveAction({ stage: 'CDJR Shop', canShop: true, pendingCount: 0 }).enabled, false);
+  assert.match(moveAction({ stage: 'CDJR Shop', canShop: true, pendingCount: 0 }).hint, /at least one line/);
+  assert.equal(moveAction({ stage: 'CDJR Shop', canShop: true, pendingCount: 2 }).enabled, true);
+  assert.equal(moveAction({ stage: 'CDJR Shop', canShop: true, pendingCount: 2 }).to, 'Pending Approval');
+  assert.equal(moveAction({ stage: 'CDJR Shop', canShop: false, pendingCount: 2 }).enabled, false);
+  // Pending Approval: no button, waiting on an approver
+  assert.equal(moveAction({ stage: 'Pending Approval', canShop: true }).label, '');
+  // Shop Approved: Frontline Ready only when every approved line is completed
+  assert.equal(moveAction({ stage: 'CDJR Shop Approved', canShop: true, approvedOpen: 2 }).enabled, false);
+  assert.match(moveAction({ stage: 'CDJR Shop Approved', canShop: true, approvedOpen: 2 }).hint, /2 approved lines/);
+  assert.equal(moveAction({ stage: 'CDJR Shop Approved', canShop: true, approvedOpen: 0 }).enabled, true);
+  assert.equal(moveAction({ stage: 'CDJR Shop Approved', canShop: false, approvedOpen: 0 }).enabled, false);
+  assert.equal(moveAction({ stage: 'Frontline Ready', canShop: true }).to, null);
+});
+
+test('money and labels', () => {
+  assert.equal(formatMoney(485), '$485');
+  assert.equal(formatMoney(285.1), '$285.10');
+  assert.equal(parseMoney('$1,250.5'), 1250.5);
+  assert.equal(parseMoney(''), 0);
+  assert.ok(Number.isNaN(parseMoney('12.345')));
+  assert.ok(Number.isNaN(parseMoney('abc')));
+  assert.ok(Number.isNaN(parseMoney('-5')));
+  assert.equal(kindLabel('required'), 'Required for state inspection');
+  assert.equal(kindLabel('recommended'), 'Recommended');
+  assert.equal(statusLabel('approved'), 'Approved');
+});
+
+test('line item form validation', () => {
+  assert.deepEqual(validateItemInput({ description: ' Brakes ', kind: 'required', parts: '285.10', labor: '200' }),
+    { ok: true, value: { description: 'Brakes', kind: 'required', parts: 285.1, labor: 200 } });
+  assert.equal(validateItemInput({ description: '  ', kind: 'required', parts: '', labor: '' }).ok, false);
+  assert.equal(validateItemInput({ description: 'x', kind: 'urgent', parts: '', labor: '' }).ok, false);
+  assert.equal(validateItemInput({ description: 'x', kind: 'required', parts: '-1', labor: '' }).ok, false);
+  assert.equal(validateItemInput({ description: 'x', kind: 'required', parts: '100000', labor: '' }).ok, false);
+  assert.equal(validateItemInput({ description: 'x'.repeat(201), kind: 'required', parts: '', labor: '' }).ok, false);
+  assert.deepEqual(validateItemInput({ description: 'Wash', kind: 'recommended', parts: '', labor: '' }).value, { description: 'Wash', kind: 'recommended', parts: 0, labor: 0 });
+});
+
+test('saved item search sorts and filters', () => {
+  const list = [
+    { description: 'Oil and filter change', kind: 'recommended' },
+    { description: 'Cabin air filter', kind: 'recommended' },
+    { description: 'State inspection', kind: 'required' },
+  ];
+  assert.deepEqual(filterSavedItems(list, '').map((s) => s.description), ['Cabin air filter', 'Oil and filter change', 'State inspection']);
+  assert.deepEqual(filterSavedItems(list, 'filter').map((s) => s.description), ['Cabin air filter', 'Oil and filter change']);
+  assert.deepEqual(filterSavedItems(list, 'inspection required').map((s) => s.description), ['State inspection']);
+});
+
+test('Mark Wholesale is enabled only when every line is declined', () => {
+  const L = (...statuses) => statuses.map((status) => ({ status }));
+  assert.equal(wholesaleState(L()).enabled, false);
+  assert.equal(wholesaleState(L('declined', 'declined')).enabled, true);
+  assert.equal(wholesaleState(L('declined', 'pending')).enabled, false);
+  assert.equal(wholesaleState(L('declined', 'approved')).enabled, false);
+  assert.equal(wholesaleState(L('declined', 'completed')).enabled, false);
+  assert.equal(wholesaleState(L('pending', 'pending', 'approved')).hint,
+    'Available when every line item on this vehicle is declined. Two lines are still pending, and one is already approved.');
+  assert.equal(wholesaleState(L('approved')).hint, 'Available when every line item on this vehicle is declined. One line is already approved.');
+});
+
+test('approval queue groups by vehicle and attaches the latest decision', () => {
+  const vehicles = [{ id: 'v1' }, { id: 'v2' }];
+  const requests = [{ id: 'r1', vehicle_id: 'v1' }];
+  const items = [
+    { id: 'i2', request_id: 'r1', created_at: '2026-12-05T10:01:00Z', status: 'pending' },
+    { id: 'i1', request_id: 'r1', created_at: '2026-12-05T10:00:00Z', status: 'approved' },
+    { id: 'x', request_id: 'other', created_at: '2026-12-05T10:00:00Z', status: 'pending' },
+  ];
+  const approvals = [{ item_id: 'i1', decision: 'approved', decided_at: '2026-12-05T11:00:00Z', decided_by_name: 'Megan' }];
+  const q = buildQueue(vehicles, requests, items, approvals);
+  assert.equal(q.length, 1);
+  assert.deepEqual(q[0].items.map((i) => i.id), ['i1', 'i2']);
+  assert.equal(q[0].items[0].decision.decided_by_name, 'Megan');
+  assert.equal(q[0].items[1].decision, null);
+  assert.equal(queueSummary(q), '1 vehicle waiting · 1 line still pending');
+});
+
+test('timeline merges moves, approvals and completions, newest first', () => {
+  const events = [{ event_type: 'move', actor_name: 'Jo', to_stage: 'CDJR Shop', created_at: '2026-12-04T12:00:00Z' }];
+  const items = [{ id: 'i1', description: 'Brakes', status: 'completed', completed_at: '2026-12-06T12:00:00Z', completed_by_name: 'Jo' }];
+  const approvals = [{ item_id: 'i1', decision: 'approved', decided_by_name: 'Megan', decided_at: '2026-12-05T12:00:00Z', notes: 'ok' }];
+  const rows = buildTimeline(events, approvals, items);
+  assert.deepEqual(rows.map((r) => r.text), ['Jo completed Brakes', 'Megan approved Brakes', 'Jo moved this unit to CDJR Shop']);
+  assert.equal(rows[1].note, 'ok');
+});
+
+test('stamps show in Eastern time', () => {
+  assert.equal(formatStamp('2026-12-05T19:14:00Z'), 'Dec 5, 2:14 PM EST');
 });
 
 test('timeline wording', () => {

@@ -83,25 +83,126 @@ export function rolesForProfile(profile, roleRows) {
 }
 
 /**
- * What the detail page offers for a move. Only the first move is a button in
- * this release; the rest need a work request and an approval, which come next.
+ * What the vehicle page offers for the next move. The database enforces every
+ * rule (role, stage order, no skips); this only decides which button to show.
+ * Admin counts as Shop, so the caller passes canShop true for admins.
  */
-export function moveAction({ stage, canShop }) {
+export function moveAction({ stage, canShop, pendingCount = 0, approvedOpen = 0 }) {
   if (stage === 'New Arrival') {
     return canShop
       ? { to: 'CDJR Shop', label: 'Move to CDJR Shop', enabled: true, hint: '' }
       : { to: 'CDJR Shop', label: 'Move to CDJR Shop', enabled: false, hint: 'Only Shop users can start shop work.' };
   }
   if (stage === 'CDJR Shop') {
-    return { to: 'Pending Approval', label: 'Request approval', enabled: false, hint: 'Requesting approval is coming in the next update.' };
+    if (!canShop) return { to: 'Pending Approval', label: 'Request approval', enabled: false, hint: 'Only Shop users can request approval.' };
+    return pendingCount > 0
+      ? { to: 'Pending Approval', label: 'Request approval', enabled: true, hint: '' }
+      : { to: 'Pending Approval', label: 'Request approval', enabled: false, hint: 'Add at least one line item first.' };
   }
   if (stage === 'Pending Approval') {
     return { to: 'CDJR Shop Approved', label: '', enabled: false, hint: 'Waiting on an Approver.' };
   }
   if (stage === 'CDJR Shop Approved') {
-    return { to: 'Frontline Ready', label: '', enabled: false, hint: 'Approved work must be completed first.' };
+    if (!canShop) return { to: 'Frontline Ready', label: 'Move to Frontline Ready', enabled: false, hint: 'Only Shop users can finish the work.' };
+    return approvedOpen > 0
+      ? { to: 'Frontline Ready', label: 'Move to Frontline Ready', enabled: false, hint: `Mark ${approvedOpen} approved ${approvedOpen === 1 ? 'line' : 'lines'} completed first.` }
+      : { to: 'Frontline Ready', label: 'Move to Frontline Ready', enabled: true, hint: '' };
   }
   return { to: null, label: '', enabled: false, hint: 'This vehicle is Frontline Ready.' };
+}
+
+export const KIND_LABELS = { required: 'Required for state inspection', recommended: 'Recommended' };
+export function kindLabel(kind) {
+  return KIND_LABELS[kind] || 'Recommended';
+}
+export function statusLabel(status) {
+  const s = String(status || '');
+  return s ? s[0].toUpperCase() + s.slice(1) : '';
+}
+
+/** "$285" for whole dollars, "$285.10" otherwise. */
+export function formatMoney(n) {
+  const value = Number(n);
+  if (!Number.isFinite(value)) return '$0';
+  const whole = Math.abs(value - Math.round(value)) < 0.005;
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: 'USD', minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2,
+  }).format(value);
+}
+
+/** Parse "1,250.5" or "$300" to a number rounded to cents; "" is 0. NaN when it is not a cost. */
+export function parseMoney(text) {
+  const raw = String(text ?? '').replace(/[$,\s]/g, '');
+  if (raw === '') return 0;
+  if (!/^\d+(\.\d{0,2})?$/.test(raw)) return NaN;
+  return Math.round(Number(raw) * 100) / 100;
+}
+
+/** Validate the line item form. The database checks again; this gives a friendly message first. */
+export function validateItemInput({ description, kind, parts, labor }) {
+  const desc = String(description ?? '').trim();
+  if (!desc) return { ok: false, error: 'Enter a description.' };
+  if (desc.length > 200) return { ok: false, error: 'Keep the description under 200 characters.' };
+  if (kind !== 'required' && kind !== 'recommended') return { ok: false, error: 'Choose Required or Recommended.' };
+  const p = parseMoney(parts);
+  const l = parseMoney(labor);
+  if (Number.isNaN(p) || Number.isNaN(l)) return { ok: false, error: 'Parts and labor must be dollar amounts, like 285 or 89.50.' };
+  if (p > 99999 || l > 99999) return { ok: false, error: 'Costs must be under $100,000.' };
+  return { ok: true, value: { description: desc, kind, parts: p, labor: l } };
+}
+
+export function filterSavedItems(list, text) {
+  const q = String(text || '').trim().toLowerCase();
+  const rows = [...(list || [])].sort((a, b) => a.description.localeCompare(b.description));
+  if (!q) return rows;
+  return rows.filter((s) => q.split(/\s+/).every((w) => `${s.description} ${kindLabel(s.kind)}`.toLowerCase().includes(w)));
+}
+
+export function itemCounts(items) {
+  const c = { pending: 0, approved: 0, declined: 0, completed: 0 };
+  for (const it of items || []) if (it.status in c) c[it.status] += 1;
+  return c;
+}
+
+const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const word = (n) => WORDS[n] ?? String(n);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+
+/** Mark Wholesale is allowed only when there is at least one line and every line is declined. */
+export function wholesaleState(items) {
+  const c = itemCounts(items);
+  const total = c.pending + c.approved + c.declined + c.completed;
+  if (total > 0 && c.declined === total) {
+    return { enabled: true, hint: 'Every line is declined, so this vehicle can be marked Wholesale.' };
+  }
+  const bits = [];
+  if (c.pending) bits.push(`${cap(word(c.pending))} ${c.pending === 1 ? 'line is' : 'lines are'} still pending`);
+  const done = c.approved + c.completed;
+  if (done) bits.push(bits.length ? `${word(done)} ${done === 1 ? 'is' : 'are'} already approved` : `${cap(word(done))} ${done === 1 ? 'line is' : 'lines are'} already approved`);
+  return {
+    enabled: false,
+    hint: `Available when every line item on this vehicle is declined.${bits.length ? ' ' + bits.join(', and ') + '.' : ''}`,
+  };
+}
+
+/** Group the approver queue: one entry per vehicle waiting, with its open request, lines and decisions. */
+export function buildQueue(vehicles, requests, items, approvals) {
+  const reqByVehicle = new Map((requests || []).map((r) => [r.vehicle_id, r]));
+  const lastDecision = new Map();
+  for (const a of [...(approvals || [])].sort((x, y) => Date.parse(x.decided_at) - Date.parse(y.decided_at))) lastDecision.set(a.item_id, a);
+  return (vehicles || []).map((vehicle) => {
+    const request = reqByVehicle.get(vehicle.id) || null;
+    const lines = (items || [])
+      .filter((i) => request && i.request_id === request.id)
+      .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+      .map((i) => ({ ...i, decision: lastDecision.get(i.id) || null }));
+    return { vehicle, request, items: lines };
+  }).filter((q) => q.request);
+}
+
+export function queueSummary(queue) {
+  const lines = queue.reduce((n, q) => n + q.items.filter((i) => i.status === 'pending').length, 0);
+  return `${queue.length} ${queue.length === 1 ? 'vehicle' : 'vehicles'} waiting · ${lines} ${lines === 1 ? 'line' : 'lines'} still pending`;
 }
 
 export function describeEvent(e) {
@@ -132,5 +233,29 @@ export function formatEastern(iso) {
     timeZone: 'America/New_York',
     month: 'short', day: 'numeric', year: 'numeric',
     hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
+  }).format(d);
+}
+
+/** One merged history for staff: stage moves, approvals, and completed lines, newest first. */
+export function buildTimeline(events, approvals, items) {
+  const names = new Map((items || []).map((i) => [i.id, i.description]));
+  const rows = [];
+  for (const e of events || []) rows.push({ at: e.created_at, text: describeEvent(e), note: e.note && e.event_type !== 'arrival' ? e.note : '' });
+  for (const a of approvals || []) {
+    const what = names.get(a.item_id) || 'a line';
+    rows.push({ at: a.decided_at, text: `${a.decided_by_name} ${a.decision === 'approved' ? 'approved' : 'declined'} ${what}`, note: a.notes || '' });
+  }
+  for (const i of items || []) {
+    if (i.status === 'completed' && i.completed_at) rows.push({ at: i.completed_at, text: `${i.completed_by_name || 'Shop'} completed ${i.description}`, note: '' });
+  }
+  return rows.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}
+
+/** Short date for approval stamps, in Eastern time: "Dec 5, 2:14 PM EST". */
+export function formatStamp(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   }).format(d);
 }

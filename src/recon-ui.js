@@ -4,15 +4,17 @@ import {
 } from './staff.js';
 import {
   listReconVehicles, listPendingItems, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
+  listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
+  markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
   STAGES, ROLES, stageCounts, boardVehicles, pendingCountMap, timeInStage, vehicleTitle, stageIndex,
-  moveAction, describeEvent, formatEastern, itemTotal,
+  moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
+  itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
 } from './recon-core.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const money = (n) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
 const STAGE_KEY = 'bayside.recon.stage';
 const SHORT = { 'New Arrival': 'New Arrival', 'CDJR Shop': 'CDJR Shop', 'Pending Approval': 'Pending Approval', 'CDJR Shop Approved': 'Shop Approved', 'Frontline Ready': 'Frontline Ready' };
 
@@ -52,7 +54,10 @@ function photoFor(v, invMap) {
 
 export async function renderRecon(app, parts = [], getInventory = () => []) {
   if (!gate(app)) return;
+  if (parts[1] === 'vehicle' && parts[2] && parts[3] === 'saved') return renderSavedItems(app, decodeURIComponent(parts[2]), getInventory);
   if (parts[1] === 'vehicle' && parts[2]) return renderVehicle(app, decodeURIComponent(parts[2]), getInventory);
+  if (parts[1] === 'saved') return renderSavedItems(app, null, getInventory);
+  if (parts[1] === 'approvals') return renderApprovals(app, getInventory);
   return renderBoard(app, getInventory);
 }
 
@@ -69,6 +74,10 @@ async function renderBoard(app, getInventory) {
       <div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div>
     </div>
     <p class="hint" id="rc-summary">Loading…</p>
+    <div class="rc-links">
+      ${canApprove() ? '<a class="btn small primary" href="#/recon/approvals" id="rc-queue-link">Approval queue</a>' : ''}
+      ${showItems ? '<a class="btn small" href="#/recon/saved">Saved items</a>' : ''}
+    </div>
     <div class="stages" id="rc-stages" role="tablist" aria-label="Recon stages"></div>
     <input class="search" id="rc-search" type="search" placeholder="Search stock number, VIN, or name" aria-label="Search recon vehicles" autocomplete="off">
     <div id="rc-list"></div>
@@ -109,6 +118,8 @@ async function renderBoard(app, getInventory) {
     const counts = stageCounts(vehicles);
     summary.className = 'hint';
     summary.textContent = `${vehicles.length} used and trade unit${vehicles.length === 1 ? '' : 's'} in the recon process`;
+    const queueLink = document.getElementById('rc-queue-link');
+    if (queueLink) queueLink.textContent = `Approval queue · ${counts['Pending Approval']} waiting`;
     stagesEl.innerHTML = STAGES.map((s) => `
       <button type="button" class="stage-tab${s === stage ? ' active' : ''}" data-stage="${esc(s)}" role="tab" aria-selected="${s === stage}">
         <span class="sn">${esc(SHORT[s])}</span><span class="sc">${counts[s]}</span>
@@ -174,86 +185,463 @@ async function renderBoard(app, getInventory) {
   }
 }
 
+function itemFields(it = {}) {
+  const num = (x) => (x === undefined || x === null ? '' : String(Number(x)));
+  const kind = it.kind === 'required' ? 'required' : 'recommended';
+  return `
+    <label>Description<input name="description" required maxlength="200" value="${esc(it.description || '')}" autocomplete="off"></label>
+    <label>Type
+      <select name="kind">
+        <option value="required"${kind === 'required' ? ' selected' : ''}>Required for state inspection</option>
+        <option value="recommended"${kind === 'recommended' ? ' selected' : ''}>Recommended</option>
+      </select>
+    </label>
+    <div class="rc-two">
+      <label>Parts cost<input name="parts" inputmode="decimal" placeholder="0" value="${esc(num(it.parts_cost ?? it.parts))}" autocomplete="off"></label>
+      <label>Labor<input name="labor" inputmode="decimal" placeholder="0" value="${esc(num(it.labor_cost ?? it.labor))}" autocomplete="off"></label>
+    </div>`;
+}
+
+function formValues(form) {
+  const f = Object.fromEntries(new FormData(form).entries());
+  return validateItemInput({ description: f.description, kind: f.kind, parts: f.parts, labor: f.labor });
+}
+
 async function renderVehicle(app, stock, getInventory) {
   const invMap = inventoryByStock(getInventory());
+  const showItems = canSeeItems();
+  const state = { v: null, events: [], items: [], approvals: [], sales: [], editingId: null, msg: '', err: '' };
   app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
-  const { data: v, error } = await getReconVehicle(stock);
-  if (error || !v) {
-    app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="${error ? 'form-msg err' : 'hint'}">${esc(error?.message || `Stock ${stock} is not on the recon board.`)}</p></div>`;
+
+  async function load() {
+    const { data: v, error } = await getReconVehicle(stock);
+    if (error || !v) {
+      app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="${error ? 'form-msg err' : 'hint'}">${esc(error?.message || `Stock ${stock} is not on the recon board.`)}</p></div>`;
+      return;
+    }
+    state.v = v;
+    const [evRes, itemRes, apprRes, salesRes] = await Promise.all([
+      listVehicleEvents(v.id),
+      showItems ? listVehicleItems(v.id) : Promise.resolve({ data: [] }),
+      showItems ? listVehicleApprovals(v.id) : Promise.resolve({ data: [] }),
+      showItems ? Promise.resolve({ data: [] }) : listSalesWork(v.id),
+    ]);
+    state.events = evRes.data || [];
+    state.items = itemRes.data || [];
+    state.approvals = apprRes.data || [];
+    state.sales = salesRes.data || [];
+    draw();
+  }
+
+  function stampLines(it) {
+    const rows = [];
+    const decision = [...state.approvals].reverse().find((a) => a.item_id === it.id);
+    if (decision) {
+      rows.push(`${decision.decision === 'approved' ? 'Approved' : 'Declined'} by ${esc(decision.decided_by_name)} · ${esc(formatStamp(decision.decided_at))}`);
+      if (decision.notes) rows.push(`“${esc(decision.notes)}”`);
+    }
+    if (it.status === 'completed' && it.completed_at) {
+      rows.push(`Completed by ${esc(it.completed_by_name || 'Shop')} · ${esc(formatStamp(it.completed_at))}`);
+    }
+    return rows.map((r) => `<div class="item-who">${r}</div>`).join('');
+  }
+
+  function itemRow(it, stage) {
+    if (state.editingId === it.id) {
+      return `<div class="item"><form data-form="edit" data-id="${esc(it.id)}" class="rc-form">${itemFields(it)}
+        <div class="qactions"><button class="btn small primary" type="submit">Save line</button><button class="btn small" type="button" data-act="cancel-edit">Cancel</button></div></form></div>`;
+    }
+    const editable = canShop() && stage === 'CDJR Shop' && it.status === 'pending';
+    const completable = canShop() && stage === 'CDJR Shop Approved' && it.status === 'approved';
+    return `<div class="item">
+      <div class="item-top"><div class="item-name">${esc(it.description)}</div><div class="item-cost">${esc(formatMoney(itemTotal(it)))}</div></div>
+      <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div>
+      ${stampLines(it)}
+      ${editable ? `<div class="qactions line-actions">
+        <button class="btn small" type="button" data-act="edit" data-id="${esc(it.id)}">Edit</button>
+        <button class="btn small" type="button" data-act="save-item" data-id="${esc(it.id)}">Save as item</button>
+        <button class="btn small danger" type="button" data-act="remove" data-id="${esc(it.id)}">Remove</button></div>` : ''}
+      ${completable ? `<div class="line-actions"><button class="btn small primary" type="button" data-act="complete" data-id="${esc(it.id)}">Mark completed</button></div>` : ''}
+    </div>`;
+  }
+
+  function draw() {
+    const v = state.v;
+    const now = Date.now();
+    const cur = stageIndex(v.stage);
+    const counts = itemCounts(state.items);
+    const approvedOpen = counts.approved;
+    const act = moveAction({ stage: v.stage, canShop: canShop(), pendingCount: counts.pending, approvedOpen });
+    const inShop = v.stage === 'CDJR Shop';
+
+    const entered = new Map();
+    for (const e of [...state.events].reverse()) if (e.to_stage && !entered.has(e.to_stage)) entered.set(e.to_stage, e.created_at);
+    const progress = STAGES.map((s, i) => {
+      const cls = i < cur ? 'done' : i === cur ? 'current' : '';
+      const when = entered.get(s);
+      return `<div class="step ${cls}"><span class="dot"></span><span class="sl">${esc(s)}</span><span class="st">${i === cur ? esc(timeInStage(v, now)) + ' so far' : when && i < cur ? esc(formatEastern(when).replace(/, \d{4}/, '')) : ''}</span></div>`;
+    }).join('');
+
+    const message = state.err ? `<p class="form-msg err" role="status">${esc(state.err)}</p>` : state.msg ? `<p class="form-msg ok" role="status">${esc(state.msg)}</p>` : '';
+    const requestBtn = inShop && canShop() ? `
+      <button class="btn primary" type="button" id="rc-request" data-act="move" data-to="${esc(act.to)}" ${act.enabled ? '' : 'disabled'}>Request approval</button>
+      ${act.hint ? `<p class="hint">${esc(act.hint)}</p>` : ''}` : '';
+
+    const itemsCard = !showItems ? `
+      <div class="card">
+        <h2>Approved work</h2>
+        ${state.sales.length ? state.sales.map((it) => `
+          <div class="item"><div class="item-top"><div class="item-name">${esc(it.description)}</div></div>
+          <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div></div>`).join('')
+          : '<p class="hint">No approved work yet.</p>'}
+      </div>` : `
+      <div class="card">
+        <h2>Work items</h2>
+        ${inShop ? message : ''}
+        ${inShop && canShop() ? `
+          <a class="btn rc-wide" href="#/recon/vehicle/${encodeURIComponent(v.stock)}/saved">Add from saved items</a>
+          <details class="rc-add-line">
+            <summary>Add a line</summary>
+            <form data-form="add" class="rc-form">${itemFields()}
+              <label class="role-box"><input type="checkbox" name="save"> Also save as a reusable item</label>
+              <button class="btn small primary" type="submit">Add line</button>
+            </form>
+          </details>` : ''}
+        ${state.items.length ? state.items.map((it) => itemRow(it, v.stage)).join('') : '<p class="hint">No work items yet.</p>'}
+        ${requestBtn}
+      </div>`;
+
+    const showNext = !inShop;
+    const nextCard = showNext ? `
+      <div class="card">
+        <h2>Next step</h2>
+        ${act.label && (canShop() || act.enabled) ? `<button class="btn primary" type="button" data-act="move" data-to="${esc(act.to)}" ${act.enabled ? '' : 'disabled'}>${esc(act.label)}</button>` : ''}
+        ${act.hint ? `<p class="hint">${esc(act.hint)}</p>` : ''}
+        ${v.stage === 'Pending Approval' && canApprove() ? '<p><a class="btn small primary" href="#/recon/approvals">Open the approval queue</a></p>' : ''}
+        ${message}
+      </div>` : '';
+
+    const timeline = buildTimeline(state.events, state.approvals, state.items);
+    app.innerHTML = `
+      <div id="rc-vehicle">
+        <a class="back" href="#/recon">← Recon board</a>
+        <div class="card">
+          <div class="rcard-head">${photoFor(v, invMap)}
+            <div>
+              <h1 class="rc-title">${esc(vehicleTitle(v))}</h1>
+              <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
+              <p class="hint">${esc(v.stage)} for ${esc(timeInStage(v, now))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}</p>
+            </div>
+          </div>
+          <div class="progress" aria-label="Recon progress">${progress}</div>
+        </div>
+        ${nextCard}
+        ${itemsCard}
+        <div class="card">
+          <h2>Timeline</h2>
+          ${timeline.length ? `<ul class="timeline">${timeline.map((e) => `
+            <li><div class="when">${esc(formatEastern(e.at))}</div><div class="what">${esc(e.text)}</div>${e.note ? `<div class="when">“${esc(e.note)}”</div>` : ''}</li>`).join('')}</ul>` : '<p class="hint">No history yet.</p>'}
+        </div>
+      </div>`;
+
+    const root = document.getElementById('rc-vehicle');
+    root.addEventListener('click', onClick);
+    root.addEventListener('submit', onSubmit);
+  }
+
+  function fail(error, fallback) {
+    state.msg = '';
+    state.err = error?.message || fallback;
+    draw();
+  }
+
+  async function onClick(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || btn.disabled) return;
+    const act = btn.dataset.act;
+    const id = btn.dataset.id;
+    state.msg = '';
+    state.err = '';
+    if (act === 'edit') { state.editingId = id; draw(); return; }
+    if (act === 'cancel-edit') { state.editingId = null; draw(); return; }
+    btn.disabled = true;
+    if (act === 'move') {
+      const { error } = await moveReconStage(state.v.id, btn.dataset.to, null);
+      if (error) return fail(error, 'Could not move this vehicle.');
+      sessionStorage.setItem(STAGE_KEY, btn.dataset.to);
+      state.msg = btn.dataset.to === 'Pending Approval' ? 'Sent for approval. Approvers have been emailed.' : '';
+      return load();
+    }
+    if (act === 'remove') {
+      if (!confirm('Remove this line?')) { btn.disabled = false; return; }
+      const { error } = await removeWorkItem(id);
+      if (error) return fail(error, 'Could not remove the line.');
+      return load();
+    }
+    if (act === 'complete') {
+      const { error } = await completeWorkItem(id);
+      if (error) return fail(error, 'Could not mark the line completed.');
+      return load();
+    }
+    if (act === 'save-item') {
+      const it = state.items.find((x) => x.id === id);
+      const { error } = await createSavedItem({ description: it.description, kind: it.kind, parts: Number(it.parts_cost), labor: Number(it.labor_cost) });
+      if (error) return fail(error, 'Could not save this as a reusable item.');
+      state.msg = 'Saved as a reusable item.';
+      draw();
+    }
+  }
+
+  async function onSubmit(e) {
+    const form = e.target.closest('form[data-form]');
+    if (!form) return;
+    e.preventDefault();
+    state.msg = '';
+    state.err = '';
+    const parsed = formValues(form);
+    if (!parsed.ok) { state.err = parsed.error; draw(); return; }
+    if (form.dataset.form === 'add') {
+      const save = form.querySelector('[name="save"]')?.checked;
+      const { error } = await addWorkItem(state.v.id, parsed.value);
+      if (error) return fail(error, 'Could not add the line.');
+      if (save) {
+        const res = await createSavedItem(parsed.value);
+        state.msg = res.error ? 'Line added, but it could not be saved as a reusable item.' : 'Line added and saved as a reusable item.';
+      } else {
+        state.msg = 'Line added.';
+      }
+      return load();
+    }
+    if (form.dataset.form === 'edit') {
+      const { error } = await updateWorkItem(form.dataset.id, parsed.value);
+      if (error) return fail(error, 'Could not save the line.');
+      state.editingId = null;
+      state.msg = 'Line updated.';
+      return load();
+    }
+  }
+
+  await load();
+}
+
+async function renderSavedItems(app, stock, getInventory) {
+  if (!canSeeItems()) {
+    app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><h1>Saved items</h1><p>Saved items are for Shop and Approver users.</p></div>';
     return;
   }
-  const showItems = canSeeItems();
-  const [evRes, itemRes] = await Promise.all([
-    listVehicleEvents(v.id),
-    showItems ? listVehicleItems(v.id) : Promise.resolve({ data: [] }),
-  ]);
-  const events = evRes.data || [];
-  const items = itemRes.data || [];
-  const act = moveAction({ stage: v.stage, canShop: canShop() });
-  const now = Date.now();
-  const cur = stageIndex(v.stage);
+  const invMap = inventoryByStock(getInventory());
+  app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
+  let vehicle = null;
+  if (stock) {
+    const res = await getReconVehicle(stock);
+    vehicle = res.data || null;
+  }
+  const { data, error } = await listSavedItems();
+  if (error) {
+    app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="form-msg err">${esc(error.message || 'Could not load saved items.')}</p></div>`;
+    return;
+  }
+  const state = { list: data || [], text: '', editingId: null, msg: '', err: '' };
+  const canAdd = Boolean(vehicle) && vehicle.stage === 'CDJR Shop' && canShop();
+  const backHref = vehicle ? `#/recon/vehicle/${encodeURIComponent(vehicle.stock)}` : '#/recon';
 
-  // When each stage was first entered, for the progress list.
-  const entered = new Map();
-  for (const e of [...events].reverse()) if (e.to_stage && !entered.has(e.to_stage)) entered.set(e.to_stage, e.created_at);
-
-  const progress = STAGES.map((s, i) => {
-    const cls = i < cur ? 'done' : i === cur ? 'current' : '';
-    const when = entered.get(s);
-    return `<div class="step ${cls}"><span class="dot"></span><span class="sl">${esc(s)}</span><span class="st">${i === cur ? esc(timeInStage(v, now)) + ' so far' : when && i < cur ? esc(formatEastern(when).replace(/, \d{4}/, '')) : ''}</span></div>`;
-  }).join('');
-
-  const itemsHtml = !showItems ? '' : `
-    <div class="card">
-      <h2>Work items</h2>
-      ${items.length ? items.map((it) => `
-        <div class="item">
-          <div class="item-top"><div class="item-name">${esc(it.description)}</div><div class="item-cost">${esc(money(itemTotal(it)))}</div></div>
-          <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${it.kind === 'required' ? 'Required' : 'Recommended'}</span> <span class="badge ${esc(it.status)}">${esc(it.status[0].toUpperCase() + it.status.slice(1))}</span></div>
-        </div>`).join('') : '<p class="hint">No work items yet.</p>'}
-    </div>`;
-
-  app.innerHTML = `
-    <a class="back" href="#/recon">← Recon board</a>
-    <div class="card">
-      <div class="rcard-head">${photoFor(v, invMap)}
-        <div>
-          <h1 class="rc-title">${esc(vehicleTitle(v))}</h1>
-          <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
-          <p class="hint">${esc(v.stage)} for ${esc(timeInStage(v, now))}</p>
-        </div>
-      </div>
-      <div class="progress" aria-label="Recon progress">${progress}</div>
-    </div>
-    <div class="card">
-      <h2>Next step</h2>
-      ${act.label ? `<button class="btn primary" type="button" id="rc-move" ${act.enabled ? '' : 'disabled'}>${esc(act.label)}</button>` : ''}
-      ${act.hint ? `<p class="hint">${esc(act.hint)}</p>` : ''}
-      <p class="form-msg" id="rc-move-msg" role="status"></p>
-    </div>
-    ${itemsHtml}
-    <div class="card">
-      <h2>History</h2>
-      ${events.length ? `<ul class="timeline">${events.map((e) => `
-        <li><div class="what">${esc(describeEvent(e))}</div><div class="when">${esc(formatEastern(e.created_at))}</div></li>`).join('')}</ul>` : '<p class="hint">No history yet.</p>'}
-    </div>`;
-
-  const move = document.getElementById('rc-move');
-  if (move && act.enabled) {
-    move.addEventListener('click', async () => {
-      const msg = document.getElementById('rc-move-msg');
-      move.disabled = true;
-      msg.className = 'form-msg';
-      msg.textContent = 'Moving…';
-      const { error: moveErr } = await moveReconStage(v.id, act.to, null);
-      if (moveErr) {
-        move.disabled = false;
-        msg.className = 'form-msg err';
-        msg.textContent = moveErr.message || 'Could not move this vehicle.';
-        return;
+  function listHtml() {
+    const rows = filterSavedItems(state.list, state.text);
+    if (!rows.length) return `<p class="hint">${state.text ? 'No saved items match that search.' : 'No saved items yet.'}</p>`;
+    return rows.map((s) => {
+      if (state.editingId === s.id) {
+        return `<div class="item"><form data-form="edit" data-id="${esc(s.id)}" class="rc-form">${itemFields(s)}
+          <div class="qactions"><button class="btn small primary" type="submit">Save changes</button><button class="btn small" type="button" data-act="cancel-edit">Cancel</button></div></form></div>`;
       }
-      sessionStorage.setItem(STAGE_KEY, act.to);
-      renderVehicle(app, stock, getInventory);
+      return `<div class="item">
+        <div class="item-name">${esc(s.description)}</div>
+        <div class="item-flags"><span class="badge ${s.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(s.kind))}</span></div>
+        <div class="item-who">Parts ${esc(formatMoney(s.parts_cost))} · Labor ${esc(formatMoney(s.labor_cost))} · Total ${esc(formatMoney(itemTotal(s)))}</div>
+        <div class="qactions line-actions">
+          ${canAdd ? `<button class="btn small primary" type="button" data-act="add" data-id="${esc(s.id)}">Add to ticket</button>` : ''}
+          ${canShop() ? `<button class="btn small" type="button" data-act="edit" data-id="${esc(s.id)}">Edit</button>` : ''}
+          ${isAdmin() ? `<button class="btn small danger" type="button" data-act="delete" data-id="${esc(s.id)}">Delete</button>` : ''}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function draw() {
+    const message = state.err ? `<p class="form-msg err" role="status">${esc(state.err)}</p>` : state.msg ? `<p class="form-msg ok" role="status">${esc(state.msg)}</p>` : '';
+    app.innerHTML = `
+      <div id="rc-saved">
+        <a class="back" href="${backHref}">← ${esc(vehicle ? vehicleTitle(vehicle) : 'Recon board')}</a>
+        <h1>${vehicle ? 'Add from saved items' : 'Saved items'}</h1>
+        <div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div>
+        <p class="hint">${vehicle
+          ? (canAdd ? 'Choose a template to copy onto this ticket. You can edit it after adding.' : 'Line items can only be added while the vehicle is in CDJR Shop.')
+          : 'Reusable lines that Shop can copy onto any ticket.'}</p>
+        <input class="search" id="sv-search" type="search" placeholder="Search saved items" aria-label="Search saved items" autocomplete="off" value="${esc(state.text)}">
+        ${message}
+        <div class="card" id="sv-list">${listHtml()}</div>
+        ${canShop() ? `<details class="card">
+          <summary><strong>New saved item</strong></summary>
+          <form data-form="new" class="rc-form">${itemFields()}<button class="btn small primary" type="submit">Save item</button></form>
+        </details>` : ''}
+        <p class="hint">Shop and Admin can create or edit these templates. Only Admin can delete them.</p>
+      </div>`;
+    const root = document.getElementById('rc-saved');
+    root.addEventListener('click', onClick);
+    root.addEventListener('submit', onSubmit);
+    document.getElementById('sv-search').addEventListener('input', (e) => {
+      state.text = e.target.value;
+      document.getElementById('sv-list').innerHTML = listHtml();
     });
   }
+
+  async function reload() {
+    const res = await listSavedItems();
+    if (!res.error) state.list = res.data || [];
+    draw();
+  }
+
+  async function onClick(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || btn.disabled) return;
+    const id = btn.dataset.id;
+    const s = state.list.find((x) => x.id === id);
+    state.msg = '';
+    state.err = '';
+    if (btn.dataset.act === 'edit') { state.editingId = id; draw(); return; }
+    if (btn.dataset.act === 'cancel-edit') { state.editingId = null; draw(); return; }
+    btn.disabled = true;
+    if (btn.dataset.act === 'add') {
+      const { error: addErr } = await addWorkItem(vehicle.id, { description: s.description, kind: s.kind, parts: Number(s.parts_cost), labor: Number(s.labor_cost) });
+      if (addErr) { state.err = addErr.message || 'Could not add the line.'; draw(); return; }
+      state.msg = `Added “${s.description}” to the ticket. You can edit it on the vehicle page.`;
+      draw();
+      return;
+    }
+    if (btn.dataset.act === 'delete') {
+      if (!confirm(`Delete “${s.description}” from saved items?`)) { btn.disabled = false; return; }
+      const { data: gone, error: delErr } = await deleteSavedItem(id);
+      if (delErr || !gone?.length) { state.err = delErr?.message || 'Only an Admin can delete saved items.'; draw(); return; }
+      state.msg = 'Deleted.';
+      reload();
+    }
+  }
+
+  async function onSubmit(e) {
+    const form = e.target.closest('form[data-form]');
+    if (!form) return;
+    e.preventDefault();
+    state.msg = '';
+    state.err = '';
+    const parsed = formValues(form);
+    if (!parsed.ok) { state.err = parsed.error; draw(); return; }
+    if (form.dataset.form === 'new') {
+      const { error: createErr } = await createSavedItem(parsed.value);
+      if (createErr) { state.err = createErr.message || 'Could not save the item.'; draw(); return; }
+      state.msg = 'Saved.';
+      reload();
+      return;
+    }
+    const { data: updated, error: updErr } = await updateSavedItem(form.dataset.id, parsed.value);
+    if (updErr || !updated?.length) { state.err = updErr?.message || 'You do not have permission to edit saved items.'; draw(); return; }
+    state.editingId = null;
+    state.msg = 'Saved.';
+    reload();
+  }
+
+  void invMap;
+  draw();
+}
+
+async function renderApprovals(app, getInventory) {
+  if (!canApprove()) {
+    app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><h1>Approval queue</h1><p>Only Approvers and Admins can approve work.</p></div>';
+    return;
+  }
+  const invMap = inventoryByStock(getInventory());
+  app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
+  const me = currentProfile()?.id;
+  const msgs = new Map();
+
+  async function load() {
+    const res = await listApprovalQueue();
+    if (res.error) {
+      app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="form-msg err">${esc(res.error.message || 'Could not load the queue.')}</p></div>`;
+      return;
+    }
+    draw(buildQueue(res.vehicles, res.requests, res.items, res.approvals));
+  }
+
+  function lineHtml(it) {
+    const d = it.decision;
+    const who = d ? (d.decided_by === me ? 'You' : d.decided_by_name) : '';
+    return `<div class="item">
+      <div class="item-top">
+        <div class="item-name">${esc(it.description)}</div>
+        <div class="item-costs"><span>Parts ${esc(formatMoney(it.parts_cost))}</span><span>Labor ${esc(formatMoney(it.labor_cost))}</span><strong>Total ${esc(formatMoney(itemTotal(it)))}</strong></div>
+      </div>
+      <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div>
+      ${d ? `<div class="item-who">${esc(who)} ${d.decision === 'approved' ? 'approved' : 'declined'} this item · ${esc(formatStamp(d.decided_at))}${d.notes ? ` · “${esc(d.notes)}”` : ''}</div>` : ''}
+      ${it.status === 'pending' ? `
+        <input class="line-note" data-note-for="${esc(it.id)}" maxlength="300" placeholder="Note (optional)" aria-label="Note for ${esc(it.description)}" autocomplete="off">
+        <div class="line-actions rc-decide">
+          <button class="btn primary" type="button" data-act="approved" data-id="${esc(it.id)}">Approve</button>
+          <button class="btn danger" type="button" data-act="declined" data-id="${esc(it.id)}">Decline</button>
+        </div>` : ''}
+    </div>`;
+  }
+
+  function draw(queue) {
+    const now = Date.now();
+    app.innerHTML = `
+      <div id="rc-queue">
+        <a class="back" href="#/recon">← Recon board</a>
+        <div class="staff-head"><h1>Approval queue</h1><div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div></div>
+        <p class="hint">${queue.length ? esc(queueSummary(queue)) : 'Nothing is waiting for approval.'}</p>
+        ${queue.map((q) => {
+          const ws = wholesaleState(q.items);
+          const m = msgs.get(q.vehicle.id);
+          return `<div class="card" data-vehicle="${esc(q.vehicle.id)}">
+            <div class="req-head">
+              <div class="veh">${esc(vehicleTitle(q.vehicle))}</div>
+              <div class="meta">Stock ${esc(q.vehicle.stock)} · Requested by ${esc(q.request.requested_by_name || 'Shop')}, ${esc(formatStamp(q.request.requested_at))} · ${esc(timeInStage(q.vehicle, now))} in stage</div>
+              <a class="btn small" href="#/recon/vehicle/${encodeURIComponent(q.vehicle.stock)}">Open vehicle</a>
+            </div>
+            ${q.items.map(lineHtml).join('')}
+            ${m ? `<p class="form-msg err" role="status">${esc(m)}</p>` : ''}
+            <div class="wholesale">
+              <button class="btn danger" type="button" data-act="wholesale" data-vehicle="${esc(q.vehicle.id)}" ${ws.enabled ? '' : 'disabled'}>Mark Wholesale</button>
+              ${ws.enabled ? `<button class="btn" type="button" data-act="sendback" data-vehicle="${esc(q.vehicle.id)}">Send back to the shop</button>` : ''}
+              <p class="hint">${esc(ws.hint)}</p>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    void invMap;
+    document.getElementById('rc-queue').addEventListener('click', onClick);
+  }
+
+  async function onClick(e) {
+    const btn = e.target.closest('[data-act]');
+    if (!btn || btn.disabled) return;
+    const card = btn.closest('[data-vehicle]');
+    const vehicleId = card?.dataset.vehicle;
+    msgs.delete(vehicleId);
+    btn.disabled = true;
+    const act = btn.dataset.act;
+    let error = null;
+    if (act === 'approved' || act === 'declined') {
+      const note = card.querySelector(`[data-note-for="${btn.dataset.id}"]`)?.value.trim() || null;
+      ({ error } = await decideWorkItem(btn.dataset.id, act, note));
+    } else if (act === 'wholesale') {
+      if (!confirm('Mark this vehicle Wholesale? It leaves the recon process.')) { btn.disabled = false; return; }
+      ({ error } = await markReconWholesale(btn.dataset.vehicle, null));
+    } else if (act === 'sendback') {
+      if (!confirm('Send this vehicle back to CDJR Shop?')) { btn.disabled = false; return; }
+      ({ error } = await moveReconStage(btn.dataset.vehicle, 'CDJR Shop', 'All lines declined'));
+    }
+    if (error) msgs.set(vehicleId, error.message || 'That did not go through.');
+    load();
+  }
+
+  await load();
 }

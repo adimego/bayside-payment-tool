@@ -36,7 +36,7 @@ export async function listVehicleEvents(vehicleId) {
 export async function listVehicleItems(vehicleId) {
   return supabase
     .from('recon_work_items')
-    .select('id, description, kind, parts_cost, labor_cost, status, created_at')
+    .select('id, description, kind, parts_cost, labor_cost, status, created_at, completed_at, completed_by_name')
     .eq('vehicle_id', vehicleId)
     .order('created_at', { ascending: true });
 }
@@ -54,4 +54,105 @@ export async function addReconVehicle({ stock, vin, year, make, model, trim }) {
     p_model: model || null,
     p_trim: trim || null,
   });
+}
+
+export async function listVehicleApprovals(vehicleId) {
+  return supabase
+    .from('recon_approvals')
+    .select('item_id, decision, decided_by, decided_by_name, decided_at, notes')
+    .eq('vehicle_id', vehicleId)
+    .order('decided_at', { ascending: true });
+}
+
+// Sales: approved and completed lines with the Required or Recommended flag, and no costs.
+export async function listSalesWork(vehicleId) {
+  return supabase.rpc('recon_vehicle_work', { p_vehicle: vehicleId });
+}
+
+export async function addWorkItem(vehicleId, it) {
+  return supabase.rpc('recon_add_item', {
+    p_vehicle: vehicleId, p_description: it.description, p_kind: it.kind, p_parts: it.parts, p_labor: it.labor,
+  });
+}
+
+export async function updateWorkItem(itemId, it) {
+  return supabase.rpc('recon_update_item', {
+    p_item: itemId, p_description: it.description, p_kind: it.kind, p_parts: it.parts, p_labor: it.labor,
+  });
+}
+
+export async function removeWorkItem(itemId) {
+  return supabase.rpc('recon_remove_item', { p_item: itemId });
+}
+
+export async function completeWorkItem(itemId) {
+  return supabase.rpc('recon_complete_item', { p_item: itemId });
+}
+
+export async function decideWorkItem(itemId, decision, note) {
+  return supabase.rpc('recon_decide_item', { p_item: itemId, p_decision: decision, p_notes: note || null });
+}
+
+export async function markReconWholesale(vehicleId, note) {
+  return supabase.rpc('recon_mark_wholesale', { p_vehicle: vehicleId, p_note: note || null });
+}
+
+// Saved items are plain table reads and writes; row level security allows Shop and Admin
+// to create and edit, and only Admin to delete. The server stamps who and when.
+export async function listSavedItems() {
+  return supabase
+    .from('recon_saved_items')
+    .select('id, description, kind, parts_cost, labor_cost, updated_at')
+    .order('description', { ascending: true })
+    .limit(1000);
+}
+
+export async function createSavedItem(it) {
+  return supabase.from('recon_saved_items').insert({
+    description: it.description, kind: it.kind, parts_cost: it.parts, labor_cost: it.labor,
+  });
+}
+
+export async function updateSavedItem(id, it) {
+  return supabase.from('recon_saved_items').update({
+    description: it.description, kind: it.kind, parts_cost: it.parts, labor_cost: it.labor,
+  }).eq('id', id).select('id');
+}
+
+export async function deleteSavedItem(id) {
+  return supabase.from('recon_saved_items').delete().eq('id', id).select('id');
+}
+
+// Vehicles waiting for approval, each with its open request, lines, and any decisions so far.
+export async function listApprovalQueue() {
+  const vRes = await supabase
+    .from('recon_vehicles')
+    .select(VEHICLE_COLS)
+    .eq('stage', 'Pending Approval')
+    .is('archived_at', null)
+    .is('exit_outcome', null)
+    .order('stage_entered_at', { ascending: true });
+  if (vRes.error) return { error: vRes.error };
+  const vehicles = vRes.data || [];
+  if (!vehicles.length) return { vehicles, requests: [], items: [], approvals: [] };
+  const ids = vehicles.map((v) => v.id);
+  const rRes = await supabase
+    .from('recon_work_requests')
+    .select('id, vehicle_id, requested_by_name, requested_at')
+    .eq('status', 'open')
+    .in('vehicle_id', ids);
+  if (rRes.error) return { error: rRes.error };
+  const reqIds = (rRes.data || []).map((r) => r.id);
+  if (!reqIds.length) return { vehicles, requests: [], items: [], approvals: [] };
+  const [iRes, aRes] = await Promise.all([
+    supabase.from('recon_work_items')
+      .select('id, vehicle_id, request_id, description, kind, parts_cost, labor_cost, status, created_at')
+      .in('request_id', reqIds),
+    supabase.from('recon_approvals')
+      .select('item_id, decision, decided_by, decided_by_name, decided_at, notes')
+      .in('request_id', reqIds),
+  ]);
+  if (iRes.error) return { error: iRes.error };
+  if (aRes.error) return { error: aRes.error };
+  return { vehicles, requests: rRes.data || [], items: iRes.data || [], approvals: aRes.data || [] };
 }

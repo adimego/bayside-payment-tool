@@ -257,17 +257,26 @@ where email = 'PASTE_EMAIL_HERE';
 
 ## Recon portal (employees only)
 
-A used-vehicle recon board for approved staff, in the **Recon** tab. It follows five stages in a fixed order: New Arrival, CDJR Shop, Pending Approval, CDJR Shop Approved, Frontline Ready. Nothing can skip a stage, admins included. The one exit is Wholesale, allowed only when every line item is declined.
+A used-vehicle recon board for approved staff, in the **Recon** tab. It follows five stages in a fixed order: New Arrival, CDJR Shop, Pending Approval, CDJR Shop Approved, Frontline Ready. Nothing can skip a stage, admins included. The one exit is Wholesale, allowed only when every line item on the current request is declined.
 
-This release has the roles, the database, the board, and the backfill. Work requests, approvals, and the printable PDF come in the next phase.
+**The flow.**
+1. **New Arrival to CDJR Shop** (Shop). Every used or trade unit in the vAuto feed is on the board automatically.
+2. **In CDJR Shop** (Shop) add, edit, and remove line items: a description, Required for state inspection or Recommended, parts cost, and labor. The vehicle page shows one total per line. "Add from saved items" copies a template onto the ticket, where it stays editable and independent. "Save as item" turns a line into a template.
+3. **Request approval** moves the vehicle to Pending Approval and emails every Approver and Admin.
+4. **Approval queue** (Approver) shows Parts, Labor, and Total per line, with Approve or Decline and an optional note on each line. When no line is left pending and at least one is approved, the vehicle moves to CDJR Shop Approved by itself. If every line is declined, it stays put and Mark Wholesale is enabled (or the approver can send it back to the shop).
+5. **In CDJR Shop Approved** (Shop) mark each approved line completed, then move the vehicle to Frontline Ready.
 
-**Roles.** An admin ticks Shop, Approver, Sales, and Admin boxes per person on the **Admin** page. Boxes can be changed at any time, and a person can hold several. Admin does not include Shop or Approver, so an admin who needs those ticks them too. Sales is read-only. Users with no role do not see the Recon tab. Admin still comes from `profiles.role`, so existing staff sign-in is unchanged.
+Who approved or declined, who completed, and when are stamped by the server and shown on each line and in the vehicle timeline.
 
-**Database** (`supabase/migrations`): `user_roles`, `recon_vehicles`, `recon_stage_events` (append-only), `recon_work_requests`, `recon_work_items`, `recon_approvals` (append-only), and `recon_saved_items`. Stage order, roles, Wholesale, and the who-and-when stamps are enforced in Postgres with triggers and `SECURITY DEFINER` functions, so the browser cannot get around them. Browsers can only read tables. Every change goes through an RPC: `recon_move_stage`, `recon_add_vehicle`, `recon_mark_wholesale`, `recon_decide_item`, and `admin_set_roles`.
+**Roles.** An admin ticks Shop, Approver, Sales, and Admin boxes per person on the **Admin** page, any time, several at once. **Admin includes every Shop and Approver permission** (the database treats an admin as holding both), but the stage order and the Wholesale rule still apply to admins. Sales is read-only: it sees the board, the history, and the approved and completed lines with their Required or Recommended flag, and never sees costs or pending lines. Users with no role do not see the Recon tab. Saved items: Shop and Admin create and edit, only Admin deletes.
 
-**Intake.** Every Used unit in `data/inventory.json` is a recon vehicle. A pg_cron job (`recon-sync-inventory`, hourly from 6:10 AM to 4:10 PM Eastern) reads the published inventory file and adds new used arrivals to New Arrival. It needs no secret and is safe to run repeatedly. Units that leave the feed are archived, and archived units that come back are restored. A feed with under half of the active units is ignored, so one bad import cannot archive the lot. Sync internals are not callable by browsers.
+**Database** (`supabase/migrations`): `user_roles`, `recon_vehicles`, `recon_stage_events` (append-only), `recon_work_requests`, `recon_work_items`, `recon_approvals` (append-only), and `recon_saved_items`. Stage order, roles, Wholesale, and the who-and-when stamps are enforced in Postgres with triggers and `SECURITY DEFINER` functions, so the browser cannot get around them. Browsers can only read tables (saved items also take RLS-checked writes). Every other change goes through an RPC: `recon_move_stage`, `recon_add_vehicle`, `recon_add_item`, `recon_update_item`, `recon_remove_item`, `recon_complete_item`, `recon_decide_item`, `recon_mark_wholesale`, `recon_vehicle_work` (the Sales read path), and `admin_set_roles`.
 
-**Checks.** `tests/recon-core.test.js` covers the board logic. `supabase/tests/recon_rls_checks.sql` is a rollback-only permission test, run through the SQL editor or the Supabase connector. It ends in an error on purpose so nothing is saved, and the error text holds the results.
+**Approver email.** A trigger on stage history calls the `notify-pending-approval` Edge Function over pg_net when a vehicle goes to Pending Approval, using the same Vault secret and Gmail app password as `notify-pending-staff`. Recipients are every approved user with the Approver role plus every Admin, sent as Bcc. A missing secret or a failed call is logged and never blocks the stage move.
+
+**Intake.** Every Used unit in `data/inventory.json` is a recon vehicle. A pg_cron job (`recon-sync-inventory`, hourly from 6:10 AM to 4:10 PM Eastern) reads the published inventory file and adds new used arrivals to New Arrival. It needs no secret and is safe to run repeatedly. Units that leave the feed are archived, and archived units that come back are restored. A feed with under half of the active units is ignored, so one bad import cannot archive the lot.
+
+**Checks.** `tests/recon-core.test.js` covers the board logic. `supabase/tests/recon_rls_checks.sql` (roles, stages, history) and `supabase/tests/recon_workflow_checks.sql` (line items, saved items, approvals, completion, the Sales path, Admin, and the email queue) are rollback-only permission tests, run through the SQL editor or the Supabase connector. They end in an error on purpose so nothing is saved, and the error text holds the results.
 
 ## Ad cards
 

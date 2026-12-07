@@ -28,7 +28,10 @@ export function isAdmin() { return profile?.status === 'approved' && profile?.ro
 export function currentRoles() { return roles; }
 export function hasRole(role) {
   if (profile?.status !== 'approved') return false;
-  return role === 'admin' ? isAdmin() : roles.includes(role);
+  if (role === 'admin') return isAdmin();
+  // Admin counts as Shop and Approver. Sales stays an explicit role.
+  if (role === 'shop' || role === 'approver') return isAdmin() || roles.includes(role);
+  return roles.includes(role);
 }
 export function canViewRecon() { return isAdmin() || (profile?.status === 'approved' && roles.length > 0); }
 export function canShop() { return hasRole('shop'); }

@@ -455,7 +455,7 @@ export async function renderAdmin(app) {
     if (r.status !== 'approved') return '';
     const have = rolesForProfile(r, roleRows);
     return `<fieldset class="roles" data-roles-for="${esc(r.id)}">
-        <legend class="hint">Recon access</legend>
+        <legend class="hint">Recon access (Admin includes Shop and Approver)</legend>
         ${ROLES.map((role) => `<label class="role-box"><input type="checkbox" data-role="${role.id}"${have.includes(role.id) ? ' checked' : ''}${role.id === 'admin' && r.id === myId ? ' disabled title="You cannot remove your own Admin role."' : ''}> ${role.label}</label>`).join('')}
         <span class="roles-msg hint" role="status"></span>
       </fieldset>`;
