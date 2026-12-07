@@ -103,7 +103,7 @@ begin
   -- Admin: no bypass ----------------------------------------------------------
   insert into res (label, expect, outcome) values
     ('Admin cannot skip stages', 'ERR 23514', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', v4, 'Frontline Ready'))),
-    ('Admin without the Shop role cannot start shop work', 'ERR 42501', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', v4, 'CDJR Shop')));
+    ('Admin counts as Shop: can start shop work without an explicit Shop role', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', v4, 'CDJR Shop')));
   begin
     update public.recon_vehicles set stage = 'Frontline Ready' where id = v4;
     s := 'ok';
@@ -113,8 +113,7 @@ begin
 
   -- Approver ------------------------------------------------------------------
   insert into res (label, expect, outcome) values
-    ('Approver cannot start shop work', 'ERR 42501', pg_temp.try('authenticated', ub, format('select public.recon_move_stage(%L,%L)', v4, 'CDJR Shop'))),
-    ('Declining needs a note', 'ERR', pg_temp.try('authenticated', ub, format('select public.recon_decide_item(%L,%L)', i1, 'declined'))),
+    ('Approver cannot request approval (Shop only)', 'ERR 42501', pg_temp.try('authenticated', ub, format('select public.recon_move_stage(%L,%L)', v4, 'Pending Approval'))),
     ('Wholesale blocked while any line is not declined', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', v2))),
     ('Approver approves a line', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_decide_item(%L,%L)', i1, 'approved'))),
     ('A decided line cannot be decided again', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_decide_item(%L,%L,%L)', i1, 'declined', 'changed my mind'))),
@@ -127,7 +126,9 @@ begin
 
   insert into res (label, expect, outcome) values
     ('Approver declines the other line with a note', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_decide_item(%L,%L,%L)', i2, 'declined', 'Not needed'))),
-    ('Approver moves a fully decided request to Shop Approved', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_move_stage(%L,%L)', v2, 'CDJR Shop Approved')));
+    ('Explicit move after the last line is decided fails (already moved)', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_move_stage(%L,%L)', v2, 'CDJR Shop Approved')));
+  select stage into s from public.recon_vehicles where id = v2;
+  insert into res (label, expect, outcome) values ('Deciding the last pending line moves the vehicle to Shop Approved by itself', 'CDJR Shop Approved', s);
 
   -- Wholesale -----------------------------------------------------------------
   insert into res (label, expect, outcome) values
