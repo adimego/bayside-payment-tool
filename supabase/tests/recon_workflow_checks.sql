@@ -188,7 +188,7 @@ begin
   select stage into s from public.recon_vehicles where id = w1;
   insert into res (label, expect, outcome) values ('Vehicle is Frontline Ready', 'Frontline Ready', s);
   insert into res (label, expect, outcome) values
-    ('Sales safe path returns no cost columns', 'TABLE(id uuid, description text, kind text, status text)', pg_get_function_result('public.recon_vehicle_work(uuid)'::regprocedure));
+    ('Sales safe path returns no cost columns', 'TABLE(id uuid, description text, kind text, status text, completed_at timestamp with time zone)', pg_get_function_result('public.recon_vehicle_work(uuid)'::regprocedure));
 
   -- Admin acts as Shop and Approver, still with no skips ------------------------------------------------
   insert into res (label, expect, outcome) values
