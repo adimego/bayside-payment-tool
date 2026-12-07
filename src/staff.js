@@ -14,6 +14,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 
 let session = null;
 let profile = null;
+let roles = [];
 let authReady = false;
 const listeners = new Set();
 
@@ -22,6 +23,16 @@ export function currentProfile() { return profile; }
 export function isSignedIn() { return Boolean(session?.user); }
 export function isApprovedStaff() { return profile?.status === 'approved'; }
 export function isAdmin() { return profile?.status === 'approved' && profile?.role === 'admin'; }
+// Recon roles (Shop, Approver, Sales) live in user_roles. Admin stays on profiles.role.
+// The database is the real gate; these only decide what the page shows.
+export function currentRoles() { return roles; }
+export function hasRole(role) {
+  if (profile?.status !== 'approved') return false;
+  return role === 'admin' ? isAdmin() : roles.includes(role);
+}
+export function canViewRecon() { return isAdmin() || (profile?.status === 'approved' && roles.length > 0); }
+export function canShop() { return hasRole('shop'); }
+export function canApprove() { return hasRole('approver'); }
 
 export function onStaffChange(fn) {
   listeners.add(fn);
@@ -31,6 +42,7 @@ function notify() { for (const fn of listeners) fn({ session, profile }); }
 
 async function loadProfile() {
   profile = null;
+  roles = [];
   if (!session?.user) return;
   const { data, error } = await supabase
     .from('profiles')
@@ -42,6 +54,14 @@ async function loadProfile() {
     return;
   }
   profile = data;
+  if (profile?.status === 'approved') {
+    const { data: roleRows, error: roleErr } = await supabase
+      .from('user_roles')
+      .select('role')
+      .eq('user_id', session.user.id);
+    if (roleErr) console.error(roleErr);
+    else roles = (roleRows || []).map((r) => r.role);
+  }
 }
 
 export async function initStaffAuth() {
@@ -96,6 +116,7 @@ export async function signOut() {
   await supabase.auth.signOut();
   session = null;
   profile = null;
+  roles = [];
   notify();
 }
 
@@ -175,3 +196,12 @@ export async function adminDeactivate(profileId) {
   return adminSetStatus(profileId, 'denied');
 }
 
+export async function adminListRoles() {
+  return supabase.from('user_roles').select('user_id, role');
+}
+
+// Replaces the user's roles with exactly this list. The database refuses
+// non-admins and refuses removing your own Admin role.
+export async function adminSetRoles(userId, roleIds) {
+  return supabase.rpc('admin_set_roles', { p_user: userId, p_roles: roleIds });
+}

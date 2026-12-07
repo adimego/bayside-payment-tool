@@ -255,6 +255,20 @@ where email = 'PASTE_EMAIL_HERE';
 ```
 
 
+## Recon portal (employees only)
+
+A used-vehicle recon board for approved staff, in the **Recon** tab. It follows five stages in a fixed order: New Arrival, CDJR Shop, Pending Approval, CDJR Shop Approved, Frontline Ready. Nothing can skip a stage, admins included. The one exit is Wholesale, allowed only when every line item is declined.
+
+This release has the roles, the database, the board, and the backfill. Work requests, approvals, and the printable PDF come in the next phase.
+
+**Roles.** An admin ticks Shop, Approver, Sales, and Admin boxes per person on the **Admin** page. Boxes can be changed at any time, and a person can hold several. Admin does not include Shop or Approver, so an admin who needs those ticks them too. Sales is read-only. Users with no role do not see the Recon tab. Admin still comes from `profiles.role`, so existing staff sign-in is unchanged.
+
+**Database** (`supabase/migrations`): `user_roles`, `recon_vehicles`, `recon_stage_events` (append-only), `recon_work_requests`, `recon_work_items`, `recon_approvals` (append-only), and `recon_saved_items`. Stage order, roles, Wholesale, and the who-and-when stamps are enforced in Postgres with triggers and `SECURITY DEFINER` functions, so the browser cannot get around them. Browsers can only read tables. Every change goes through an RPC: `recon_move_stage`, `recon_add_vehicle`, `recon_mark_wholesale`, `recon_decide_item`, and `admin_set_roles`.
+
+**Intake.** Every Used unit in `data/inventory.json` is a recon vehicle. A pg_cron job (`recon-sync-inventory`, hourly from 6:10 AM to 4:10 PM Eastern) reads the published inventory file and adds new used arrivals to New Arrival. It needs no secret and is safe to run repeatedly. Units that leave the feed are archived, and archived units that come back are restored. A feed with under half of the active units is ignored, so one bad import cannot archive the lot. Sync internals are not callable by browsers.
+
+**Checks.** `tests/recon-core.test.js` covers the board logic. `supabase/tests/recon_rls_checks.sql` is a rollback-only permission test, run through the SQL editor or the Supabase connector. It ends in an error on purpose so nothing is saved, and the error text holds the results.
+
 ## Ad cards
 
 The shop grid shows a promotional card after every 6 vehicles, and the vehicle quote page shows the same cards next to the payment summary. Compact cards use the same grid cell and shape as a vehicle card (logo where the photo goes, headline, one short line, and a Learn more button). Clicking the card or Learn more opens an accessible dialog with the full benefits, the ask line, and the external link (Escape, backdrop, or Close dismisses it and returns focus). Ads are not vehicles, so filters, sorting, counts, and Find by payment are unchanged. The catalog lives in `src/ads.js` (`ADS`); add an entry (and a logo under `assets/ads/` when needed) to show another card. Cards rotate when more than one ad is listed.

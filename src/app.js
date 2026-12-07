@@ -6,6 +6,7 @@ import { VEHICLE_TYPES } from './vauto-parse.js';
 import { rankSuggestions } from './ai-hook.js';
 import { initStaffAuth, onStaffChange, isApprovedStaff } from './staff.js';
 import { renderStaff, renderAdmin, renderSharedQuote, bindSaveQuote, updateStaffNav } from './staff-ui.js';
+import { renderRecon } from './recon-ui.js';
 import { parseShareSlug } from './share.js';
 import { CUSTOM_FORM_PATH, CUSTOM_QUOTE_PATH, validateCustomVehicle, parseCustomVehicle, customQuoteHash, writeCustomVehicle, readCustomVehicle, isCustomVehicle } from './custom-vehicle.js';
 import { DOWN_CHIPS, normalizeDown, dealSummary, shopHintText } from './deal.js';
@@ -601,6 +602,7 @@ function route() {
   else if (parts[0] === 'goal') renderGoal();
   else if (parts[0] === 'staff') { setTab('staff'); renderStaff(app, parts); }
   else if (parts[0] === 'admin') { setTab('admin'); renderAdmin(app); }
+  else if (parts[0] === 'recon') { setTab('recon'); renderRecon(app, parts, () => inventory); }
   else if (parts[0] === 'q' && parts[1]) { setTab(''); renderSharedQuote(app, decodeURIComponent(parts[1]), { breakdownFromSaved }); }
   else renderShop();
 }
@@ -618,7 +620,7 @@ async function start() {
     updateStaffNav();
     const path = (location.hash.replace(/^#/, '') || '/').split('?')[0];
     const top = path.split('/').filter(Boolean)[0];
-    if (top === 'staff' || top === 'admin') route();
+    if (top === 'staff' || top === 'admin' || top === 'recon') route();
     else if ((top === 'vehicle' || top === CUSTOM_QUOTE_PATH) && isApprovedStaff() !== Boolean(document.querySelector('.save-quote'))) route();
     else if ((!top || top === CUSTOM_FORM_PATH) && isApprovedStaff() !== Boolean(document.querySelector('#custom-vehicle-btn, #custom-form'))) route();
   });
@@ -636,7 +638,7 @@ async function start() {
     document.getElementById('inv-date').textContent = `Inventory updated ${when.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`;
   } catch (err) {
     const top = ((location.hash.replace(/^#/, '') || '/').split('?')[0]).split('/').filter(Boolean)[0];
-    if (top !== 'staff' && top !== 'admin' && top !== 'q' && top !== CUSTOM_FORM_PATH && top !== CUSTOM_QUOTE_PATH) {
+    if (top !== 'staff' && top !== 'admin' && top !== 'recon' && top !== 'q' && top !== CUSTOM_FORM_PATH && top !== CUSTOM_QUOTE_PATH) {
       app.innerHTML = '<p class="empty">Inventory could not be loaded. Please call (540) 775-2277.</p>';
       console.error(err);
       return;

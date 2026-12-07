@@ -4,6 +4,7 @@ import {
   isSignedIn,
   isApprovedStaff,
   isAdmin,
+  canViewRecon,
   requestAccount,
   signIn,
   signOut,
@@ -17,7 +18,10 @@ import {
   adminListQuotes,
   adminSetStatus,
   adminDeactivate,
+  adminListRoles,
+  adminSetRoles,
 } from './staff.js';
+import { ROLES, rolesForProfile } from './recon-core.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js';
 import { customQuoteHash } from './custom-vehicle.js';
@@ -59,6 +63,8 @@ export function updateStaffNav() {
       staffTab.textContent = 'Staff';
     }
   }
+  const reconTab = document.querySelector('.tabs a[data-tab="recon"]');
+  if (reconTab) reconTab.hidden = !canViewRecon();
   if (adminTab) {
     adminTab.hidden = !isAdmin();
   }
@@ -422,9 +428,10 @@ export async function renderAdmin(app) {
       <div id="ad-quotes"></div>
     </div>`;
 
-  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }] = await Promise.all([
+  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }] = await Promise.all([
     adminListProfiles(),
     adminListQuotes(),
+    adminListRoles(),
   ]);
   const pendingEl = document.getElementById('ad-pending');
   const staffEl = document.getElementById('ad-staff');
@@ -443,13 +450,42 @@ export async function renderAdmin(app) {
       </div>
     </article>`).join('') : '<p class="hint">No pending requests.</p>';
 
-  staffEl.innerHTML = profiles.map((r) => `
+  const myId = currentProfile()?.id;
+  const roleBoxes = (r) => {
+    if (r.status !== 'approved') return '';
+    const have = rolesForProfile(r, roleRows);
+    return `<fieldset class="roles" data-roles-for="${esc(r.id)}">
+        <legend class="hint">Recon access</legend>
+        ${ROLES.map((role) => `<label class="role-box"><input type="checkbox" data-role="${role.id}"${have.includes(role.id) ? ' checked' : ''}${role.id === 'admin' && r.id === myId ? ' disabled title="You cannot remove your own Admin role."' : ''}> ${role.label}</label>`).join('')}
+        <span class="roles-msg hint" role="status"></span>
+      </fieldset>`;
+  };
+  staffEl.innerHTML = (rErr ? `<p class="form-msg err">${esc(errText(rErr))}</p>` : '') + profiles.map((r) => `
     <article class="qrow">
-      <div><strong>${esc(r.full_name)}</strong><div class="meta">${esc(r.email)} · ${esc(r.role)} · ${esc(r.status)}</div></div>
+      <div><strong>${esc(r.full_name)}</strong><div class="meta">${esc(r.email)} · ${esc(r.role)} · ${esc(r.status)}</div>${roleBoxes(r)}</div>
       <div class="qactions">
         ${r.status === 'approved' && r.role !== 'admin' ? `<button class="btn small danger" type="button" data-off="${esc(r.id)}">Deactivate</button>` : ''}
       </div>
     </article>`).join('') || '<p class="hint">No staff yet.</p>';
+
+  staffEl.addEventListener('change', async (e) => {
+    const box = e.target.closest('input[data-role]');
+    if (!box) return;
+    const wrap = box.closest('[data-roles-for]');
+    const boxes = [...wrap.querySelectorAll('input[data-role]')];
+    const chosen = boxes.filter((b) => b.checked).map((b) => b.dataset.role);
+    const msg = wrap.querySelector('.roles-msg');
+    boxes.forEach((b) => { b.disabled = true; });
+    msg.textContent = 'Saving…';
+    const { error } = await adminSetRoles(wrap.dataset.rolesFor, chosen);
+    boxes.forEach((b) => { b.disabled = b.dataset.role === 'admin' && wrap.dataset.rolesFor === myId; });
+    if (error) {
+      box.checked = !box.checked;
+      msg.textContent = errText(error, 'Could not save.');
+    } else {
+      msg.textContent = 'Saved';
+    }
+  });
 
   if (qErr) quotesEl.innerHTML = `<p class="form-msg err">${esc(errText(qErr))}</p>`;
   else {
