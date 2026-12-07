@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
+  isArchived, archiveReason, archiveLeftAt, archiveVehicles,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
   queueSummary, buildTimeline, formatStamp, overrideTargets, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
@@ -188,6 +189,9 @@ test('timeline wording', () => {
     'Adam Lyons moved this unit to Frontline Ready (Admin move)');
   assert.equal(describeEvent({ event_type: 'wholesale', is_override: true, actor_name: 'Adam Lyons' }),
     'Adam Lyons marked this unit Wholesale (Admin move)');
+  assert.equal(describeEvent({ event_type: 'archive' }), 'Left the vAuto inventory');
+  assert.equal(describeEvent({ event_type: 'restore' }), 'Back in the vAuto inventory');
+  assert.equal(describeEvent({ event_type: 'restore', actor_name: 'Adam Lyons' }), 'Adam Lyons restored this vehicle');
 });
 
 test('admin override targets disable the current stage, or Wholesale when already exited', () => {
@@ -249,4 +253,31 @@ test('the work sheet lists only completed items, oldest first, and never shows c
   assert.deepEqual(rows.map((r) => r.description), ['Brakes', 'Tires']);
   assert.ok(!rows.some((r) => 'parts_cost' in r && r === rows[0] && false));
   assert.equal(rows.length, 2);
+});
+
+test('archive helpers label sold, wholesale, and inventory departures', () => {
+  assert.equal(isArchived({ archived_at: '2026-12-01T00:00:00Z' }), true);
+  assert.equal(isArchived({ exit_outcome: 'wholesale' }), true);
+  assert.equal(isArchived({ stage: 'Frontline Ready' }), false);
+  assert.equal(archiveReason({ exit_outcome: 'wholesale', archived_at: '2026-12-01T00:00:00Z', stage: 'Frontline Ready' }), 'Wholesale');
+  assert.equal(archiveReason({ archived_at: '2026-12-01T00:00:00Z', stage: 'Frontline Ready' }), 'Sold');
+  assert.equal(archiveReason({ archived_at: '2026-12-01T00:00:00Z', stage: 'CDJR Shop' }), 'Left inventory');
+  assert.equal(archiveLeftAt({ left_at: '2026-12-02T00:00:00Z', archived_at: '2026-12-01T00:00:00Z' }), '2026-12-02T00:00:00Z');
+  assert.equal(archiveLeftAt({ archived_at: '2026-12-01T00:00:00Z' }), '2026-12-01T00:00:00Z');
+});
+
+test('archive search matches stock, VIN, year, make, or model, newest departure first', () => {
+  const list = [
+    v('A1', 'Frontline Ready', 't', { archived_at: '2026-12-01T00:00:00Z', left_at: '2026-12-01T00:00:00Z', left_reason: 'Sold' }),
+    v('B2', 'Pending Approval', 't', { exit_outcome: 'wholesale', exited_at: '2026-12-03T00:00:00Z', make: 'Ram', model: '1500' }),
+    v('C3', 'CDJR Shop', 't', { archived_at: '2026-12-02T00:00:00Z', vin: 'VINLIVE' }),
+  ];
+  assert.deepEqual(archiveVehicles(list, { text: '' }).map((x) => x.stock), ['B2', 'C3', 'A1']);
+  assert.deepEqual(archiveVehicles(list, { text: 'ram 1500' }).map((x) => x.stock), ['B2']);
+  assert.deepEqual(archiveVehicles(list, { text: 'a1' }).map((x) => x.stock), ['A1']);
+  assert.deepEqual(archiveVehicles(list, { text: 'vinlive' }).map((x) => x.stock), ['C3']);
+  assert.equal(archiveVehicles(list, { text: 'compass' }).length, 2);
+  assert.equal(archiveVehicles(list, { text: '2020' }).length, 3);
+  assert.equal(archiveVehicles(list, { text: 'missing' }).length, 0);
+  assert.equal(archiveVehicles(list.filter((x) => x.stock === 'A1'), { text: '' })[0].left_reason, 'Sold');
 });

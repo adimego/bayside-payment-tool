@@ -65,6 +65,32 @@ export function boardVehicles(vehicles, { stage, text = '' } = {}) {
     .sort((a, b) => Date.parse(a.stage_entered_at) - Date.parse(b.stage_entered_at) || a.stock.localeCompare(b.stock));
 }
 
+/** Left the live board: archived after leaving the feed, or a Wholesale exit. */
+export function isArchived(v) {
+  return Boolean(v?.archived_at || v?.exit_outcome);
+}
+
+/** Why the unit is in the Archive section. */
+export function archiveReason(v) {
+  if (v?.left_reason) return v.left_reason;
+  if (v?.exit_outcome === 'wholesale') return 'Wholesale';
+  if (v?.archived_at && v?.stage === 'Frontline Ready') return 'Sold';
+  if (v?.archived_at) return 'Left inventory';
+  return '';
+}
+
+export function archiveLeftAt(v) {
+  return v?.left_at || v?.archived_at || v?.exited_at || null;
+}
+
+/** Archived matches for the recon search, newest departure first. */
+export function archiveVehicles(vehicles, { text = '' } = {}) {
+  const q = String(text || '').trim();
+  return (vehicles || [])
+    .filter((v) => isArchived(v) && (q ? matchesSearch(v, text) : true))
+    .sort((a, b) => Date.parse(archiveLeftAt(b) || 0) - Date.parse(archiveLeftAt(a) || 0) || String(a.stock || '').localeCompare(String(b.stock || '')));
+}
+
 export function pendingCountMap(rows) {
   const map = new Map();
   for (const r of rows || []) map.set(r.vehicle_id, (map.get(r.vehicle_id) || 0) + 1);
@@ -224,7 +250,7 @@ export function describeEvent(e) {
     case 'archive':
       return 'Left the vAuto inventory';
     case 'restore':
-      return 'Back in the vAuto inventory';
+      return who ? `${who} restored this vehicle` : 'Back in the vAuto inventory';
     default:
       return e.event_type;
   }

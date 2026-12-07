@@ -176,3 +176,14 @@ export async function listWholesaleVehicles() {
     .limit(500);
 }
 
+export async function listArchivedVehicles() {
+  return supabase.rpc('recon_archive_list');
+}
+
+export async function listVehicleQuotes(vehicleId) {
+  return supabase.rpc('recon_vehicle_quotes', { p_vehicle: vehicleId });
+}
+
+export async function restoreReconVehicle(vehicleId) {
+  return supabase.rpc('recon_restore_vehicle', { p_vehicle: vehicleId });
+}

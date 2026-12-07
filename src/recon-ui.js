@@ -7,6 +7,7 @@ import {
   listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
   markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
   getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
+  listArchivedVehicles, listVehicleQuotes, restoreReconVehicle,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
@@ -14,7 +15,9 @@ import {
   moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
   itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
   formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
+  isArchived, archiveReason, archiveLeftAt, archiveVehicles,
 } from './recon-core.js';
+import { sharedQuoteUrl, customerFirstName } from './share.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const STAGE_KEY = 'bayside.recon.stage';
@@ -63,6 +66,7 @@ export async function renderRecon(app, parts = [], getInventory = () => []) {
   if (parts[1] === 'saved') return renderSavedItems(app, null, getInventory);
   if (parts[1] === 'approvals') return renderApprovals(app, getInventory);
   if (parts[1] === 'metrics') return renderMetrics(app);
+  if (parts[1] === 'archive') return renderArchive(app, getInventory);
   return renderBoard(app, getInventory);
 }
 
@@ -83,9 +87,10 @@ async function renderBoard(app, getInventory) {
       ${canApprove() ? '<a class="btn small primary" href="#/recon/approvals" id="rc-queue-link">Approval queue</a>' : ''}
       ${canApprove() ? '<a class="btn small" href="#/recon/metrics">Shop time</a>' : ''}
       ${showItems ? '<a class="btn small" href="#/recon/saved">Saved items</a>' : ''}
+      <a class="btn small" href="#/recon/archive">Archive</a>
     </div>
     <div class="stages" id="rc-stages" role="tablist" aria-label="Recon stages"></div>
-    <input class="search" id="rc-search" type="search" placeholder="Search stock number, VIN, or name" aria-label="Search recon vehicles" autocomplete="off">
+    <input class="search" id="rc-search" type="search" placeholder="Search stock, VIN, year, make, or model, including archive" aria-label="Search recon vehicles" autocomplete="off">
     <div id="rc-list"></div>
     ${canShop() ? `
     <details class="card" id="rc-add-wrap">
@@ -103,9 +108,10 @@ async function renderBoard(app, getInventory) {
       </form>
     </details>` : ''}`;
 
-  const [{ data, error }, wholesaleRes] = await Promise.all([
+  const [{ data, error }, wholesaleRes, archivedRes] = await Promise.all([
     listReconVehicles(),
     isAdmin() ? listWholesaleVehicles() : Promise.resolve({ data: [] }),
+    listArchivedVehicles(),
   ]);
   const summary = document.getElementById('rc-summary');
   if (error) {
@@ -115,6 +121,8 @@ async function renderBoard(app, getInventory) {
   }
   const vehicles = data || [];
   const wholesale = wholesaleRes.data || [];
+  const archived = archivedRes.data || [];
+  if (archivedRes.error) console.error(archivedRes.error);
   let pending = new Map();
   if (showItems) {
     const res = await listPendingItems();
@@ -151,8 +159,14 @@ async function renderBoard(app, getInventory) {
             </a>`).join('')}</div>
         </div>`
       : '';
+    const archivedRows = searching ? archiveVehicles(archived, { text }) : [];
+    const archivedHtml = archivedRows.length ? `<div class="card" id="rc-archived-hits">
+        <h2>Archived</h2>
+        <p class="hint">${archivedRows.length} ${archivedRows.length === 1 ? 'vehicle' : 'vehicles'} from the archive.</p>
+        <div class="rboard">${archivedRows.map((v) => archiveCard(v, invMap)).join('')}</div>
+      </div>` : '';
     if (!rows.length) {
-      listEl.innerHTML = `<div class="card"><p class="hint">${searching ? 'No vehicles match that search.' : `Nothing in ${esc(stage)} right now.`}</p></div>` + wholesaleHtml;
+      listEl.innerHTML = `<div class="card"><p class="hint">${searching && !archivedRows.length ? 'No vehicles match that search.' : searching ? 'No live vehicles match that search.' : `Nothing in ${esc(stage)} right now.`}</p></div>` + archivedHtml + wholesaleHtml;
       return;
     }
     listEl.innerHTML = `<div class="rboard">${rows.map((v) => {
@@ -166,7 +180,7 @@ async function renderBoard(app, getInventory) {
           <div class="nums"><span class="age">${esc(timeInStage(v, now))} in stage</span>${pend}</div>
         </div>
       </a>`;
-    }).join('')}</div>` + wholesaleHtml;
+    }).join('')}</div>` + archivedHtml + wholesaleHtml;
   }
 
   stagesEl.addEventListener('click', (e) => {
@@ -231,10 +245,62 @@ function formValues(form) {
   return validateItemInput({ description: f.description, kind: f.kind, parts: f.parts, labor: f.labor });
 }
 
+
+function archiveCard(v, invMap) {
+  const reason = archiveReason(v);
+  const left = archiveLeftAt(v);
+  const quotes = Number(v.quote_count) || 0;
+  const work = v.approved_total == null
+    ? (Number(v.approved_count) ? `${v.approved_count} approved ${Number(v.approved_count) === 1 ? 'item' : 'items'}` : 'No approved work')
+    : `${formatMoney(v.approved_total)} approved work`;
+  return `<a class="rcard" href="#/recon/vehicle/${encodeURIComponent(v.stock)}">
+    ${photoFor(v, invMap)}
+    <div>
+      <div class="title">${esc(vehicleTitle(v))}</div>
+      <div class="meta"><span class="badge declined">Archived</span>${reason ? ` <span class="badge ${reason === 'Wholesale' ? 'declined' : 'used'}">${esc(reason)}</span>` : ''} Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
+      <div class="nums"><span class="age">${left ? esc(formatEastern(left)) : ''}</span><span class="pend">${esc(work)}</span><span class="pend">${quotes} ${quotes === 1 ? 'quote' : 'quotes'}</span></div>
+    </div>
+  </a>`;
+}
+
+async function renderArchive(app, getInventory) {
+  const invMap = inventoryByStock(getInventory());
+  app.innerHTML = `
+    <a class="back" href="#/recon">← Recon board</a>
+    <div class="staff-head">
+      <h1>Archive</h1>
+    </div>
+    <p class="hint">Vehicles that left the recon process: units that left the inventory, Wholesale exits, and Frontline Ready units that later sold. Saved quotes and shop work stay with the vehicle.</p>
+    <input class="search" id="ar-search" type="search" placeholder="Search stock, VIN, year, make, or model" aria-label="Search archived vehicles" autocomplete="off">
+    <div id="ar-list"><p class="hint">Loading…</p></div>`;
+
+  const { data, error } = await listArchivedVehicles();
+  const listEl = document.getElementById('ar-list');
+  if (error) {
+    listEl.innerHTML = `<div class="card"><p class="form-msg err">${esc(error.message || 'Could not load the archive.')}</p></div>`;
+    return;
+  }
+  const vehicles = data || [];
+  let text = '';
+  const draw = () => {
+    const rows = archiveVehicles(vehicles, { text });
+    if (!rows.length) {
+      listEl.innerHTML = `<div class="card"><p class="hint">${text.trim() ? 'No archived vehicles match that search.' : 'No archived vehicles yet.'}</p></div>`;
+      return;
+    }
+    listEl.innerHTML = `<p class="hint">${rows.length} ${rows.length === 1 ? 'vehicle' : 'vehicles'}</p><div class="rboard">${rows.map((v) => archiveCard(v, invMap)).join('')}</div>`;
+  };
+  draw();
+  document.getElementById('ar-search').addEventListener('input', (e) => {
+    text = e.target.value;
+    draw();
+  });
+}
+
 async function renderVehicle(app, stock, getInventory) {
   const invMap = inventoryByStock(getInventory());
   const showItems = canSeeItems();
-  const state = { v: null, events: [], items: [], approvals: [], sales: [], editingId: null, msg: '', err: '' };
+  const state = { v: null, events: [], items: [], approvals: [], sales: [], quotes: [], editingId: null, msg: '', err: '' };
   app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
 
   async function load() {
@@ -244,16 +310,19 @@ async function renderVehicle(app, stock, getInventory) {
       return;
     }
     state.v = v;
-    const [evRes, itemRes, apprRes, salesRes] = await Promise.all([
+    const [evRes, itemRes, apprRes, salesRes, quoteRes] = await Promise.all([
       listVehicleEvents(v.id),
       showItems ? listVehicleItems(v.id) : Promise.resolve({ data: [] }),
       showItems ? listVehicleApprovals(v.id) : Promise.resolve({ data: [] }),
       showItems ? Promise.resolve({ data: [] }) : listSalesWork(v.id),
+      listVehicleQuotes(v.id),
     ]);
     state.events = evRes.data || [];
     state.items = itemRes.data || [];
     state.approvals = apprRes.data || [];
     state.sales = salesRes.data || [];
+    if (quoteRes.error) console.error(quoteRes.error);
+    state.quotes = quoteRes.data || [];
     draw();
   }
 
@@ -295,9 +364,10 @@ async function renderVehicle(app, stock, getInventory) {
     const cur = stageIndex(v.stage);
     const counts = itemCounts(state.items);
     const approvedOpen = counts.approved;
+    const archived = isArchived(v);
     const isWholesale = v.exit_outcome === 'wholesale';
-    const act = moveAction({ stage: v.stage, canShop: canShop(), pendingCount: counts.pending, approvedOpen });
-    const inShop = !isWholesale && v.stage === 'CDJR Shop';
+    const act = moveAction({ stage: v.stage, canShop: canShop() && !archived, pendingCount: counts.pending, approvedOpen });
+    const inShop = !archived && !isWholesale && v.stage === 'CDJR Shop';
 
     const entered = new Map();
     for (const e of [...state.events].reverse()) if (e.to_stage && !entered.has(e.to_stage)) entered.set(e.to_stage, e.created_at);
@@ -336,7 +406,7 @@ async function renderVehicle(app, stock, getInventory) {
         ${requestBtn}
       </div>`;
 
-    const showNext = !inShop && !isWholesale;
+    const showNext = !archived && !inShop && !isWholesale;
     const nextCard = showNext ? `
       <div class="card">
         <h2>Next step</h2>
@@ -346,18 +416,37 @@ async function renderVehicle(app, stock, getInventory) {
         ${message}
       </div>` : '';
 
+    const quotesCard = `<div class="card">
+        <h2>Saved quotes</h2>
+        ${state.quotes.length ? state.quotes.map((q) => {
+          const who = q.customer_name ? customerFirstName(q.customer_name) || q.customer_name : 'Saved quote';
+          const pay = q.payment != null ? ` · ${formatMoney(q.payment)}/mo` : '';
+          const staff = q.staff_name ? ` · ${q.staff_name}` : '';
+          const open = q.slug ? `<a class="btn small" href="${esc(sharedQuoteUrl(q.slug))}">Open quote</a>` : '';
+          return `<article class="qrow">
+            <div><strong>${esc(who)}</strong>
+              <div class="meta">${esc(q.vehicle_title || vehicleTitle(v))}${q.stock ? ` · Stock ${esc(q.stock)}` : ''}${pay}${staff} · ${esc(formatStamp(q.created_at))}</div>
+            </div>
+            <div class="qactions">${open}</div>
+          </article>`;
+        }).join('') : '<p class="hint">No saved quotes are linked to this stock or VIN. Quotes without a stock or VIN stay on My quotes only.</p>'}
+      </div>`;
+
     const timeline = buildTimeline(state.events, state.approvals, state.items);
+    const statusHint = archived
+      ? `<span class="badge declined">Archived</span> ${esc(archiveReason(v) || 'Left the recon process')}${archiveLeftAt(v) ? ` · ${esc(formatEastern(archiveLeftAt(v)))}` : ''} · last stage ${esc(v.stage)}`
+      : (isWholesale
+        ? `<span class="badge declined">Wholesale</span> Left the recon process${v.exited_at ? ` · ${esc(formatEastern(v.exited_at))}` : ''}`
+        : `${esc(v.stage)} for ${esc(timeInStage(v, now))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}`);
     app.innerHTML = `
       <div id="rc-vehicle">
-        <a class="back" href="#/recon">← Recon board</a>
+        <a class="back" href="${archived ? '#/recon/archive' : '#/recon'}">${archived ? '← Archive' : '← Recon board'}</a>
         <div class="card">
           <div class="rcard-head">${photoFor(v, invMap)}
             <div>
               <h1 class="rc-title">${esc(vehicleTitle(v))}</h1>
               <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
-              <p class="hint">${isWholesale
-                ? `<span class="badge declined">Wholesale</span> Left the recon process${v.exited_at ? ` · ${esc(formatEastern(v.exited_at))}` : ''}`
-                : `${esc(v.stage)} for ${esc(timeInStage(v, now))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}`}</p>
+              <p class="hint">${statusHint}</p>
               <p><a class="btn small" href="#/recon/vehicle/${encodeURIComponent(v.stock)}/sheet">Print work sheet</a></p>
             </div>
           </div>
@@ -365,7 +454,15 @@ async function renderVehicle(app, stock, getInventory) {
         </div>
         ${nextCard}
         ${itemsCard}
-        ${isAdmin() ? `
+        ${quotesCard}
+        ${archived && isAdmin() ? `
+        <div class="card">
+          <h2>Restore</h2>
+          <p class="hint">Bring this vehicle back onto the recon board in ${esc(v.stage)}. History, work, and quotes stay with it. If it is already back in the inventory, the daily sync will do this automatically.</p>
+          <button class="btn primary" type="button" data-act="restore">Restore to recon</button>
+          ${message}
+        </div>` : ''}
+        ${isAdmin() && !v.archived_at ? `
         <div class="card">
           <h2>Move to…</h2>
           <p class="hint">As an admin you can move this vehicle to any stage, or to Wholesale. The move is recorded in the history as an Admin move.</p>
@@ -408,6 +505,13 @@ async function renderVehicle(app, stock, getInventory) {
     if (act === 'edit') { state.editingId = id; draw(); return; }
     if (act === 'cancel-edit') { state.editingId = null; draw(); return; }
     btn.disabled = true;
+    if (act === 'restore') {
+      if (!confirm('Restore this vehicle to the recon board? History, work, and quotes stay with it.')) { btn.disabled = false; return; }
+      const { error } = await restoreReconVehicle(state.v.id);
+      if (error) return fail(error, 'Could not restore this vehicle.');
+      state.msg = 'Restored to the recon board.';
+      return load();
+    }
     if (act === 'move') {
       const { error } = await moveReconStage(state.v.id, btn.dataset.to, null);
       if (error) return fail(error, 'Could not move this vehicle.');
