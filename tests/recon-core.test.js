@@ -4,7 +4,7 @@ import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
   isArchived, archiveReason, archiveLeftAt, archiveVehicles,
-  normalizeMobile, isValidMobile, smsAlertText, formatMetricsSince,
+  normalizeMobile, isValidMobile, smsAlertText, formatMetricsSince, metricsAveragesLabel,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
   queueSummary, buildTimeline, formatStamp, overrideTargets, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
@@ -310,6 +310,15 @@ test('text alerts stay short, plain, and have no link', () => {
 
 test('metrics start label is the Eastern calendar day', () => {
   assert.equal(formatMetricsSince('2026-12-08T05:00:00Z'), 'Averages since Dec 8, 2026');
+});
+
+test('averages label switches to Last 30 days once the metrics start is older than 30 days', () => {
+  const start = '2026-12-08T05:00:00Z';
+  assert.equal(metricsAveragesLabel(start, Date.parse('2026-12-07T21:00:00Z')), 'Averages since Dec 8, 2026');
+  assert.equal(metricsAveragesLabel(start, Date.parse('2027-01-06T05:00:00Z')), 'Averages since Dec 8, 2026');
+  assert.equal(metricsAveragesLabel(start, Date.parse('2027-01-07T05:00:00Z')), 'Averages since Dec 8, 2026');
+  assert.equal(metricsAveragesLabel(start, Date.parse('2027-01-07T05:00:01Z')), 'Last 30 days');
+  assert.equal(metricsAveragesLabel(null, Date.parse('2026-12-07T21:00:00Z')), 'Last 30 days');
 });
 
 test('time in stage starts at the metrics start when that is later', () => {

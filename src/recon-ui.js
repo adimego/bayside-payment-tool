@@ -15,8 +15,8 @@ import {
   STAGES, ROLES, stageCounts, boardVehicles, pendingCountMap, timeInStage, vehicleTitle, stageIndex,
   moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
   itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
-  formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
-  isArchived, archiveReason, archiveLeftAt, archiveVehicles, formatMetricsSince,
+  formatDays, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
+  isArchived, archiveReason, archiveLeftAt, archiveVehicles, metricsAveragesLabel,
 } from './recon-core.js';
 import { sharedQuoteUrl, customerFirstName } from './share.js';
 
@@ -921,8 +921,7 @@ async function renderMetrics(app) {
       <h1>Shop time</h1>
       <div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div>
     </div>
-    <p class="hint">Rolling 30-day averages · ${esc(formatRange(data.since, data.until))}</p>
-    ${data.metrics_start ? `<p class="hint">${esc(formatMetricsSince(data.metrics_start))}. Time before that start is not counted.</p>` : ''}
+    <p class="hint">${esc(metricsAveragesLabel(data.metrics_start, Date.now(), data.days || 30))}</p>
     ${isAdmin() ? `
     <form class="rc-form" id="rc-metrics-start">
       <label>Metrics start (Eastern time)

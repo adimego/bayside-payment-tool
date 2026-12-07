@@ -321,6 +321,20 @@ export function formatMetricsSince(iso) {
   return `Averages since ${day}`;
 }
 
+/**
+ * Metrics page label. While the metrics start is inside the rolling window,
+ * "Averages since <date>". Once the start is older than the window, "Last 30 days".
+ */
+export function metricsAveragesLabel(metricsStart, now = Date.now(), days = 30) {
+  const start = Date.parse(metricsStart);
+  const t = typeof now === 'number' ? now : Date.parse(now);
+  const span = Math.max(Number(days) || 30, 1) * 86400000;
+  if (!Number.isFinite(start) || !Number.isFinite(t) || start < t - span) {
+    return `Last ${Math.max(Number(days) || 30, 1)} days`;
+  }
+  return formatMetricsSince(metricsStart);
+}
+
 /** "Nov 7 – Dec 7, 2026 ET" for the rolling window, in Eastern time. */
 export function formatRange(since, until) {
   const a = new Date(since);
