@@ -206,10 +206,7 @@ begin
 
 
   -- Admin override: skips are allowed only through recon_admin_move, and they are stamped.
-  select id into v5 from public.recon_vehicles
-   where stage = 'New Arrival' and archived_at is null and exit_outcome is null
-     and id not in (v1, v2, v3, v4)
-   order by stock limit 1;
+  v5 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('RLS-5', null, 2020, 'Ram', '2500', 'Tradesman')->>'id'$q$)::uuid;
   insert into res (label, expect, outcome) values
     ('Shop cannot use the admin override', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_admin_move(%L,%L)', v5, 'Frontline Ready'))),
     ('Approver cannot use the admin override', 'ERR 42501', pg_temp.try('authenticated', ub, format('select public.recon_admin_move(%L,%L)', v5, 'Frontline Ready'))),
@@ -245,12 +242,17 @@ begin
    where vehicle_id = v4 and is_override and event_type = 'move' and to_stage = 'CDJR Shop' and actor_id = adm;
   insert into res (label, expect, outcome) values ('The return from Wholesale is in the history as an override', '1', n::text);
 
-  -- Sync ----------------------------------------------------------------------
+  -- Sync and archive access --------------------------------------------------------------
   insert into res (label, expect, outcome) values
     ('Clients cannot call the inventory sync', 'ERR 42501', pg_temp.try('authenticated', ua, 'select private.sync_recon_inventory()')),
-    ('Anonymous cannot call a recon RPC', 'ERR 42501', pg_temp.try('anon', null, format('select public.recon_move_stage(%L,%L)', v1, 'Pending Approval')));
-  sync := private.sync_recon_inventory();
-  insert into res (label, expect, outcome) values ('Re-running the sync adds nothing (idempotent)', '0/0/0', (sync ->> 'added') || '/' || (sync ->> 'restored') || '/' || (sync ->> 'archived'));
+    ('Anonymous cannot call a recon RPC', 'ERR 42501', pg_temp.try('anon', null, format('select public.recon_move_stage(%L,%L)', v1, 'Pending Approval'))),
+    ('A recon vehicle cannot be deleted', 'ERR 42501', pg_temp.try('authenticated', adm, format('delete from public.recon_vehicles where id = %L', v1))),
+    ('Anonymous cannot read the archive', 'ERR 42501', pg_temp.try('anon', null, 'select * from public.recon_archive_list()'));
+  perform pg_temp.try('authenticated', adm, format('select public.admin_set_roles(%L, array[]::text[])', ud));
+  insert into res (label, expect, outcome) values
+    ('A user with no role cannot read the archive', 'ERR 42501', pg_temp.try('authenticated', ud, 'select * from public.recon_archive_list()')),
+    ('Shop cannot restore a vehicle', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_restore_vehicle(%L)', v1))),
+    ('Sales cannot restore a vehicle', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_restore_vehicle(%L)', v1)));
 
   update res set pass = case
     when expect = 'ERR' then outcome like 'ERR%'

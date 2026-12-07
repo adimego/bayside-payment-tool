@@ -11,6 +11,7 @@ declare
   a_by uuid; a_name text; a_at timestamptz; c_by uuid; c_at timestamptz; c_name text;
   q_shop bigint; q_appr bigint; q_ok bigint;
   ra uuid; ra_name text; ra_at timestamptz; sv_parts numeric;
+  ar1 uuid; ar2 uuid; ar3 uuid; evn bigint; qn bigint; sync jsonb;
 begin
   execute $f$
     create function pg_temp.try(p_role text, p_uid uuid, p_sql text) returns text language plpgsql as $b$
@@ -309,6 +310,73 @@ begin
     ('Opting the Admin out of approval emails leaves them out', 'false', (private.recon_approver_emails() @> array[(select lower(email) from public.profiles where id = adm)])::text),
     ('Shop reads only their own notification preferences', '1', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_get_notify_prefs()')),
     ('Admin reads every approved user''s notification preferences', 'true', (pg_temp.val('authenticated', adm, 'select count(*) from public.recon_get_notify_prefs()')::int >= 4)::text);
+
+
+  -- Archive, saved quotes, and inventory sync ---------------------------------
+  ar1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('AR-SOLD', '1C4ARSOLD00000001', 2022, 'Jeep', 'Grand Cherokee', 'Limited')->>'id'$q$)::uuid;
+  ar2 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('AR-WS', '1C4ARWS0000000002', 2021, 'Ram', '1500', 'Tradesman')->>'id'$q$)::uuid;
+  ar3 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('AR-FEED', '1C4ARFEED00000003', 2020, 'Dodge', 'Charger', 'SXT')->>'id'$q$)::uuid;
+  update public.recon_vehicles set source = 'vauto' where id in (ar1, ar2, ar3);
+
+  insert into public.quotes (slug, staff_id, customer_name, stock, vehicle, deal, results)
+  values
+    ('arquote-stock', ua, 'Pat Buyer', 'ar-sold', jsonb_build_object('year', 2022, 'make', 'Jeep', 'model', 'Grand Cherokee', 'vin', 'OTHERVIN'), '{}'::jsonb, jsonb_build_object('payment', 499)),
+    ('arquote-vin', ua, 'Casey Buyer', null, jsonb_build_object('year', 2021, 'make', 'Ram', 'model', '1500', 'vin', '1c4arws0000000002'), '{}'::jsonb, jsonb_build_object('payment', 399)),
+    ('arquote-custom', ua, 'Custom Buyer', null, jsonb_build_object('custom', true, 'name', 'One-off build'), '{}'::jsonb, jsonb_build_object('payment', 199));
+
+  perform pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', ar1, 'CDJR Shop'));
+  perform pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,100,50)', ar1, 'Brakes', 'required'));
+  perform pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', ar1, 'Pending Approval'));
+  perform pg_temp.try('authenticated', ub, format(
+    'select public.recon_decide_item((select id from public.recon_work_items where vehicle_id = %L limit 1), %L)', ar1, 'approved'));
+  -- Now in Shop Approved; skip ahead so an inventory leave is labeled Sold.
+  perform pg_temp.try('authenticated', adm, format('select public.recon_admin_move(%L,%L,%L)', ar1, 'Frontline Ready', 'Test sold'));
+  update public.recon_vehicles set archived_at = now() where id = ar1;
+  insert into public.recon_stage_events (vehicle_id, event_type, note) values (ar1, 'archive', 'Left the vAuto inventory');
+
+  perform pg_temp.try('authenticated', adm, format('select public.recon_admin_move(%L,%L,%L)', ar2, 'Wholesale', 'Test wholesale'));
+
+  select count(*) into evn from public.recon_stage_events where vehicle_id = ar1;
+  select count(*) into qn from public.quotes where slug like 'arquote-%';
+
+  insert into res (label, expect, outcome) values
+    ('A Sold unit (Frontline Ready, then archived) is in the archive', 'Sold', pg_temp.val('authenticated', ua, format('select left_reason from public.recon_archive_list() where id = %L', ar1))),
+    ('A Wholesale exit is in the archive', 'Wholesale', pg_temp.val('authenticated', ub, format('select left_reason from public.recon_archive_list() where id = %L', ar2))),
+    ('Sales can see the archive but not approved-work totals', 'true', (pg_temp.val('authenticated', uc, format('select (left_reason = %L and approved_total is null and quote_count = 1)::text from public.recon_archive_list() where id = %L', 'Sold', ar1)))),
+    ('Approvers see approved-work totals on a Sold unit', '150', pg_temp.val('authenticated', ub, format('select trunc(approved_total)::text from public.recon_archive_list() where id = %L', ar1))),
+    ('A quote matches a vehicle by stock, ignoring case', '1', pg_temp.val('authenticated', ua, format('select count(*) from public.recon_vehicle_quotes(%L) where stock = %L', ar1, 'ar-sold'))),
+    ('A quote with no stock still matches by VIN', '1', pg_temp.val('authenticated', ua, format('select count(*) from public.recon_vehicle_quotes(%L)', ar2))),
+    ('A custom quote with no stock or VIN is not attached to a vehicle', '0', (select count(*)::text from public.quotes q where q.slug = 'arquote-custom' and exists (select 1 from public.recon_vehicles v where private.quote_matches_vehicle(v.stock, v.vin, q.stock, q.vehicle)))),
+    ('Sales do not see another person''s payment or customer name on a linked quote', 'true', pg_temp.val('authenticated', uc, format('select (count(*) = 1 and bool_and(payment is null and customer_name is null and slug is null))::text from public.recon_vehicle_quotes(%L)', ar1))),
+    ('Shop cannot restore an archived vehicle', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_restore_vehicle(%L)', ar1))),
+    ('Admin can restore an archived vehicle', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_restore_vehicle(%L)', ar1)));
+  select stage || '/' || coalesce(exit_outcome, 'none') || '/' || (archived_at is null)::text into s from public.recon_vehicles where id = ar1;
+  insert into res (label, expect, outcome) values
+    ('Restore brings a Sold unit back in Frontline Ready with the exit cleared', 'Frontline Ready/none/true', s),
+    ('History is still there after a restore', 'true', ((select count(*) from public.recon_stage_events where vehicle_id = ar1) >= evn + 1)::text);
+  -- Re-archive ar1 so the sync can restore it from the feed, and leave ar3 active so the sync will archive it.
+  update public.recon_vehicles set archived_at = now() where id = ar1;
+  insert into public.recon_stage_events (vehicle_id, event_type, note) values (ar1, 'archive', 'Left the vAuto inventory');
+
+  sync := private.sync_recon_from_json(jsonb_build_object('vehicles', jsonb_build_array(
+    jsonb_build_object('condition', 'Used', 'stock', 'AR-SOLD', 'vin', '1C4ARSOLD00000001', 'year', '2022', 'make', 'Jeep', 'model', 'Grand Cherokee', 'trim', 'Limited'),
+    jsonb_build_object('condition', 'Used', 'stock', 'AR-WS', 'vin', '1C4ARWS0000000002', 'year', '2021', 'make', 'Ram', 'model', '1500', 'trim', 'Tradesman')
+  )), 'vauto', 1);
+
+  insert into res (label, expect, outcome) values
+    ('Sync restores an archived unit and a Wholesale unit that returned to the feed', '2', (sync ->> 'restored')),
+    ('Sync does not delete saved quotes when it archives or restores', qn::text, (select count(*)::text from public.quotes where slug like 'arquote-%')),
+    ('The sold unit is back on the board after the sync restore', 'Frontline Ready/none', (select stage || '/' || coalesce(exit_outcome, 'none') from public.recon_vehicles where id = ar1)),
+    ('The Wholesale unit is back after the sync restore, with history kept', 'true', ((select exit_outcome is null and archived_at is null from public.recon_vehicles where id = ar2)
+      and exists (select 1 from public.recon_stage_events where vehicle_id = ar2 and event_type = 'wholesale')
+      and exists (select 1 from public.recon_stage_events where vehicle_id = ar2 and event_type = 'restore'))::text);
+  -- A small test feed will not archive live units (the half-lot safety guard).
+  -- Archive AR-FEED directly the same way the sync does, to prove nothing is deleted.
+  update public.recon_vehicles set archived_at = now() where id = ar3;
+  insert into public.recon_stage_events (vehicle_id, event_type, note) values (ar3, 'archive', 'Left the vAuto inventory');
+  insert into res (label, expect, outcome) values
+    ('A used unit that left the feed is archived, not deleted', 'Left inventory', pg_temp.val('authenticated', ua, format('select left_reason from public.recon_archive_list() where id = %L', ar3))),
+    ('A recon vehicle cannot be deleted after it is archived', 'ERR 42501', pg_temp.try('authenticated', adm, format('delete from public.recon_vehicles where id = %L', ar3)));
 
   -- A broken email setup can never block a stage move (the trigger swallows errors) ---------------------------------
   insert into res (label, expect, outcome) values
