@@ -6,7 +6,7 @@
 do $do$
 declare
   adm uuid; ua uuid; ub uuid; uc uuid; ud uuid;
-  v1 uuid; v2 uuid; v3 uuid; v4 uuid;
+  v1 uuid; v2 uuid; v3 uuid; v4 uuid; v5 uuid;
   r2 uuid; r3 uuid; i1 uuid; i2 uuid; i3 uuid; i4 uuid;
   s text; n bigint; a_by uuid; a_at timestamptz; sync jsonb; roles_after text[]; prole text;
 begin
@@ -47,6 +47,8 @@ begin
     into ua, ub, uc, ud
     from public.profiles where role = 'staff' and status = 'approved';
 
+  delete from public.user_roles where user_id in (ua, ub, uc, ud);
+  delete from public.user_roles where user_id = adm and role = 'sales';
   insert into public.user_roles (user_id, role) values (ua, 'shop'), (ub, 'approver'), (uc, 'sales');
 
   select (array_agg(id order by stock))[1], (array_agg(id order by stock))[2],
@@ -102,7 +104,7 @@ begin
 
   -- Admin: no bypass ----------------------------------------------------------
   insert into res (label, expect, outcome) values
-    ('Admin cannot skip stages', 'ERR 23514', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', v4, 'Frontline Ready'))),
+    ('The regular move still blocks an admin from skipping a stage', 'ERR 23514', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', v4, 'Frontline Ready'))),
     ('Admin counts as Shop: can start shop work without an explicit Shop role', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', v4, 'CDJR Shop')));
   begin
     update public.recon_vehicles set stage = 'Frontline Ready' where id = v4;
@@ -199,6 +201,47 @@ begin
   perform pg_temp.try('authenticated', adm, format('select public.admin_set_roles(%L, array[''sales''])', ud));
   select role into prole from public.profiles where id = ud;
   insert into res (label, expect, outcome) values ('Removing Admin drops profiles.role back to staff', 'staff', prole);
+
+
+  -- Admin override: skips are allowed only through recon_admin_move, and they are stamped.
+  select id into v5 from public.recon_vehicles
+   where stage = 'New Arrival' and archived_at is null and exit_outcome is null
+     and id not in (v1, v2, v3, v4)
+   order by stock limit 1;
+  insert into res (label, expect, outcome) values
+    ('Shop cannot use the admin override', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_admin_move(%L,%L)', v5, 'Frontline Ready'))),
+    ('Approver cannot use the admin override', 'ERR 42501', pg_temp.try('authenticated', ub, format('select public.recon_admin_move(%L,%L)', v5, 'Frontline Ready'))),
+    ('Sales cannot use the admin override', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_admin_move(%L,%L)', v5, 'Frontline Ready'))),
+    ('Anonymous cannot use the admin override', 'ERR 42501', pg_temp.try('anon', null, format('select public.recon_admin_move(%L,%L)', v5, 'Frontline Ready'))),
+    ('Shop still cannot skip a stage on the regular path', 'ERR 23514', pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', v5, 'Frontline Ready'))),
+    ('Approver still cannot skip a stage on the regular path', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_move_stage(%L,%L)', v5, 'Frontline Ready'))),
+    ('Admin override can skip New Arrival to Frontline Ready', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_admin_move(%L,%L,%L)', v5, 'Frontline Ready', 'Needed on the lot today')));
+  select stage || '/' || coalesce(exit_outcome, 'none') into s from public.recon_vehicles where id = v5;
+  insert into res (label, expect, outcome) values ('Override put the vehicle in Frontline Ready', 'Frontline Ready/none', s);
+  select count(*) into n from public.recon_stage_events
+   where vehicle_id = v5 and is_override and event_type = 'move' and to_stage = 'Frontline Ready'
+     and actor_id = adm and actor_name is not null and note = 'Needed on the lot today';
+  insert into res (label, expect, outcome) values ('Override is in the history with the admin, time, flag, and reason', '1', n::text);
+  select count(*) into n from private.recon_stage_stays()
+   where vehicle_id = v5 and stage in ('CDJR Shop', 'Pending Approval', 'CDJR Shop Approved');
+  insert into res (label, expect, outcome) values ('A skipped stage has no stay in the metrics', '0', n::text);
+  select count(*) into n from private.recon_stage_stays()
+   where vehicle_id = v5 and stage = 'New Arrival' and ended;
+  insert into res (label, expect, outcome) values ('The stay in New Arrival ended at the override', '1', n::text);
+
+  insert into res (label, expect, outcome) values
+    ('Admin override can mark Wholesale from CDJR Shop, bypassing the usual rule', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_admin_move(%L,%L,%L)', v4, 'Wholesale', 'Not a keeper')));
+  select coalesce(exit_outcome, 'none') || '/' || (exited_by = adm)::text into s from public.recon_vehicles where id = v4;
+  insert into res (label, expect, outcome) values ('Override Wholesale records the outcome and the admin', 'wholesale/true', s);
+  insert into res (label, expect, outcome) values
+    ('Shop cannot bring a Wholesale vehicle back', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_admin_move(%L,%L)', v4, 'CDJR Shop'))),
+    ('A regular move cannot bring a Wholesale vehicle back', 'ERR', pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', v4, 'Pending Approval'))),
+    ('Admin override brings a Wholesale vehicle back to CDJR Shop', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_admin_move(%L,%L,%L)', v4, 'CDJR Shop', 'Reconsidered')));
+  select stage || '/' || coalesce(exit_outcome, 'none') into s from public.recon_vehicles where id = v4;
+  insert into res (label, expect, outcome) values ('The vehicle is back in CDJR Shop with the exit cleared', 'CDJR Shop/none', s);
+  select count(*) into n from public.recon_stage_events
+   where vehicle_id = v4 and is_override and event_type = 'move' and to_stage = 'CDJR Shop' and actor_id = adm;
+  insert into res (label, expect, outcome) values ('The return from Wholesale is in the history as an override', '1', n::text);
 
   -- Sync ----------------------------------------------------------------------
   insert into res (label, expect, outcome) values

@@ -47,6 +47,8 @@ begin
          (array_agg(id order by created_at))[3], (array_agg(id order by created_at))[4]
     into ua, ub, uc, ud
     from public.profiles where role = 'staff' and status = 'approved';
+  delete from public.user_roles where user_id in (ua, ub, uc, ud);
+  delete from public.user_roles where user_id = adm and role = 'sales';
   insert into public.user_roles (user_id, role) values (ua, 'shop'), (ub, 'approver'), (uc, 'sales');
 
   select (array_agg(id order by stock))[1], (array_agg(id order by stock))[2],
@@ -192,7 +194,7 @@ begin
 
   -- Admin acts as Shop and Approver, still with no skips ------------------------------------------------
   insert into res (label, expect, outcome) values
-    ('Admin cannot skip New Arrival to Frontline Ready', 'ERR 23514', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', w2, 'Frontline Ready'))),
+    ('The regular move still blocks an admin from skipping New Arrival to Frontline Ready', 'ERR 23514', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', w2, 'Frontline Ready'))),
     ('Admin cannot request approval from New Arrival', 'ERR 23514', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', w2, 'Pending Approval'))),
     ('Admin starts shop work', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', w2, 'CDJR Shop')));
   ix := pg_temp.val('authenticated', adm, format('select public.recon_add_item(%L,%L,%L,10,20)->>''id''', w2, 'Admin line X', 'required'))::uuid;
@@ -230,6 +232,18 @@ begin
     ('Old declined lines do not unlock Wholesale for the new request', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', w3)));
   select count(*) into n from net.http_request_queue where url like '%notify-pending-approval';
   insert into res (label, expect, outcome) values ('Each request to Pending Approval queues one email (4 requests)', '4', (n - q0)::text);
+
+
+  -- Admin override (w4 stays in New Arrival until now) ---------------------------------
+  insert into res (label, expect, outcome) values
+    ('Shop cannot skip with the admin override', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_admin_move(%L,%L)', w4, 'Frontline Ready'))),
+    ('Approver cannot skip with the admin override', 'ERR 42501', pg_temp.try('authenticated', ub, format('select public.recon_admin_move(%L,%L)', w4, 'CDJR Shop Approved'))),
+    ('Admin override skips New Arrival to CDJR Shop Approved', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_admin_move(%L,%L,%L)', w4, 'CDJR Shop Approved', 'Fast-track')));
+  select stage into s from public.recon_vehicles where id = w4;
+  insert into res (label, expect, outcome) values ('Override left the vehicle in CDJR Shop Approved', 'CDJR Shop Approved', s);
+  select count(*) into n from private.recon_stage_stays()
+   where vehicle_id = w4 and stage in ('CDJR Shop', 'Pending Approval');
+  insert into res (label, expect, outcome) values ('Skipped Shop and Pending have no stays', '0', n::text);
 
   -- A broken email setup can never block a stage move (the trigger swallows errors) ---------------------------------
   insert into res (label, expect, outcome) values

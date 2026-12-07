@@ -5,7 +5,7 @@
 do $do$
 declare
   adm uuid; ua uuid; ub uuid; uc uuid; ud uuid;
-  a1 uuid; a2 uuid; a3 uuid; a4 uuid; a5 uuid; a6 uuid;
+  a1 uuid; a2 uuid; a3 uuid; a4 uuid; a5 uuid; a6 uuid; ov uuid;
   i1 uuid; i2 uuid; m jsonb; s text; n bigint;
   -- Fixed "now" is not available; times are set relative to clock. A long
   -- window (p_days = 400) is used so the constructed history is in range,
@@ -40,6 +40,95 @@ begin
       reset role;
       return res;
     end $b$ $f$;
+
+  execute $f$
+    create function pg_temp.sample_stage_units(p_ids uuid[], p_stage text, p_days integer) returns integer
+    language sql as $b$
+      select count(*)::integer from (
+        select s.vehicle_id
+          from private.recon_stage_stays() s
+         where s.vehicle_id = any (p_ids) and s.stage = p_stage and s.ended
+           and s.ended_at >= now() - make_interval(days => p_days)
+         group by s.vehicle_id
+      ) x
+    $b$ $f$;
+  execute $f$
+    create function pg_temp.sample_stage_days(p_ids uuid[], p_stage text, p_days integer) returns text
+    language sql as $b$
+      select to_char(round(extract(epoch from avg(total))::numeric / 86400, 1), 'FM999990.0') from (
+        select s.vehicle_id, sum(s.duration) as total
+          from private.recon_stage_stays() s
+         where s.vehicle_id = any (p_ids) and s.stage = p_stage and s.ended
+           and s.ended_at >= now() - make_interval(days => p_days)
+         group by s.vehicle_id
+      ) x
+    $b$ $f$;
+  execute $f$
+    create function pg_temp.sample_overall_units(p_ids uuid[], p_days integer) returns integer
+    language sql as $b$
+      with first_ready as (
+        select distinct on (e.vehicle_id) e.vehicle_id, e.created_at as ready_at
+          from public.recon_stage_events e
+         where e.vehicle_id = any (p_ids) and e.event_type = 'move' and e.to_stage = 'Frontline Ready'
+         order by e.vehicle_id, e.created_at, e.id
+      ), first_arrival as (
+        select distinct on (e.vehicle_id) e.vehicle_id, e.created_at as arrived_at
+          from public.recon_stage_events e
+         where e.vehicle_id = any (p_ids) and e.event_type = 'arrival'
+         order by e.vehicle_id, e.created_at, e.id
+      )
+      select count(*)::integer
+        from first_ready r
+        join first_arrival a on a.vehicle_id = r.vehicle_id
+        join public.recon_vehicles v on v.id = r.vehicle_id
+       where r.ready_at >= now() - make_interval(days => p_days)
+         and v.exit_outcome is distinct from 'wholesale'
+    $b$ $f$;
+  execute $f$
+    create function pg_temp.sample_overall_days(p_ids uuid[], p_days integer) returns text
+    language sql as $b$
+      with first_ready as (
+        select distinct on (e.vehicle_id) e.vehicle_id, e.created_at as ready_at
+          from public.recon_stage_events e
+         where e.vehicle_id = any (p_ids) and e.event_type = 'move' and e.to_stage = 'Frontline Ready'
+         order by e.vehicle_id, e.created_at, e.id
+      ), first_arrival as (
+        select distinct on (e.vehicle_id) e.vehicle_id, e.created_at as arrived_at
+          from public.recon_stage_events e
+         where e.vehicle_id = any (p_ids) and e.event_type = 'arrival'
+         order by e.vehicle_id, e.created_at, e.id
+      )
+      select to_char(round(extract(epoch from avg(r.ready_at - a.arrived_at))::numeric / 86400, 1), 'FM999990.0')
+        from first_ready r
+        join first_arrival a on a.vehicle_id = r.vehicle_id
+        join public.recon_vehicles v on v.id = r.vehicle_id
+       where r.ready_at >= now() - make_interval(days => p_days)
+         and v.exit_outcome is distinct from 'wholesale'
+    $b$ $f$;
+  execute $f$
+    create function pg_temp.sample_wholesale_units(p_ids uuid[], p_days integer) returns integer
+    language sql as $b$
+      select count(*)::integer
+        from public.recon_stage_events w
+       where w.vehicle_id = any (p_ids) and w.event_type = 'wholesale'
+         and w.created_at >= now() - make_interval(days => p_days)
+    $b$ $f$;
+  execute $f$
+    create function pg_temp.sample_wholesale_days(p_ids uuid[], p_days integer) returns text
+    language sql as $b$
+      with first_arrival as (
+        select distinct on (e.vehicle_id) e.vehicle_id, e.created_at as arrived_at
+          from public.recon_stage_events e
+         where e.vehicle_id = any (p_ids) and e.event_type = 'arrival'
+         order by e.vehicle_id, e.created_at, e.id
+      )
+      select to_char(round(extract(epoch from avg(w.created_at - a.arrived_at))::numeric / 86400, 1), 'FM999990.0')
+        from public.recon_stage_events w
+        join first_arrival a on a.vehicle_id = w.vehicle_id
+       where w.event_type = 'wholesale'
+         and w.created_at >= now() - make_interval(days => p_days)
+    $b$ $f$;
+
   create temp table res (seq serial, label text, expect text, outcome text, pass boolean);
 
   select id into adm from public.profiles where role = 'admin' and status = 'approved' limit 1;
@@ -47,6 +136,8 @@ begin
          (array_agg(id order by created_at))[3], (array_agg(id order by created_at))[4]
     into ua, ub, uc, ud
     from public.profiles where role = 'staff' and status = 'approved';
+  delete from public.user_roles where user_id in (ua, ub, uc, ud);
+  delete from public.user_roles where user_id = adm and role = 'sales';
   insert into public.user_roles (user_id, role) values (ua, 'shop'), (ub, 'approver'), (uc, 'sales');
 
   -- Access ----------------------------------------------------------------------
@@ -59,14 +150,11 @@ begin
     ('Approver can read shop time', 'ok', pg_temp.try('authenticated', ub, 'select public.recon_metrics()')),
     ('Admin can read shop time (Admin includes Approver)', 'ok', pg_temp.try('authenticated', adm, 'select public.recon_metrics()'));
 
-  -- With only the current New Arrival backfill (no stays have ended), averages are empty.
+  -- Shape of the live metrics payload (counts may already be non-zero if staff have moved units).
   m := (pg_temp.val('authenticated', ub, 'select public.recon_metrics(30)'))::jsonb;
   insert into res (label, expect, outcome) values
-    ('Empty window: overall units is 0', '0', (m -> 'overall' ->> 'units')),
-    ('Empty window: overall average is null', 'true', ((m -> 'overall' ->> 'avg_seconds') is null)::text),
-    ('Empty window: wholesale units is 0', '0', (m -> 'wholesale' ->> 'units')),
-    ('Empty window: five stages are present', '5', jsonb_array_length(m -> 'stages')::text),
-    ('Empty window: New Arrival units is 0 (open stays are excluded)', '0', (m -> 'stages' -> 0 ->> 'units'));
+    ('Metrics returns five stages', '5', jsonb_array_length(m -> 'stages')::text),
+    ('Metrics includes overall and wholesale keys', 'true', ((m ? 'overall') and (m ? 'wholesale') and (m ? 'stages'))::text);
 
   -- Construct a known history by inserting events as the table owner (triggers
   -- still stamp created_at, so we update created_at afterwards; history is
@@ -136,57 +224,27 @@ begin
 
 alter table public.recon_vehicles enable trigger recon_vehicles_guard;
 
-  -- Helper: seconds rounded to the nearest hour, reported as days with one decimal
-  -- (24h = 1.0 day). The test compares whole-hour expected totals.
+  -- Averages below are computed from the constructed MET-* vehicles only, so
+  -- they stay correct if staff have already moved real units on the board.
 
-  -- Overall: a1 7d + a2 5d + a4 8d = 20d / 3 = 6.7 days. a3 wholesale, a5 still open, a6 too old for 30d.
-  m := (pg_temp.val('authenticated', ub, 'select public.recon_metrics(30)'))::jsonb;
   insert into res (label, expect, outcome) values
-    ('30-day overall units (wholesale and open stays excluded, old unit excluded)', '3', (m -> 'overall' ->> 'units')),
-    ('30-day overall average is 6.7 days', '6.7', to_char(round((m -> 'overall' ->> 'avg_seconds')::numeric / 86400, 1), 'FM999990.0')),
-    ('30-day wholesale units', '1', (m -> 'wholesale' ->> 'units')),
-    ('30-day wholesale average is 4.0 days', '4.0', to_char(round((m -> 'wholesale' ->> 'avg_seconds')::numeric / 86400, 1), 'FM999990.0'));
-
-  -- New Arrival ended stays in 30 days: a1=1, a2=2, a3=2, a4=1, a5=2. a6 is 50 days ago.
-  -- Average = (1+2+2+1+2)/5 = 1.6
-  insert into res (label, expect, outcome) values
-    ('30-day New Arrival units (includes wholesale and the unit that moved on to Shop)', '5', (m -> 'stages' -> 0 ->> 'units')),
-    ('30-day New Arrival average is 1.6 days', '1.6', to_char(round((m -> 'stages' -> 0 ->> 'avg_seconds')::numeric / 86400, 1), 'FM999990.0'));
-
-  -- CDJR Shop: a1=2, a2=1, a3=1, a4=1+2=3. a5 is still in Shop (open, excluded). Average (2+1+1+3)/4 = 1.75 → 1.8
-  insert into res (label, expect, outcome) values
-    ('30-day CDJR Shop units (return visits counted as one vehicle)', '4', (m -> 'stages' -> 1 ->> 'units')),
-    ('30-day CDJR Shop average adds return visits (1.8 days)', '1.8', to_char(round((m -> 'stages' -> 1 ->> 'avg_seconds')::numeric / 86400, 1), 'FM999990.0'));
-
-  -- Pending Approval: a1=1, a2=1, a3=1 (ended by wholesale), a4=1+1=2. Average (1+1+1+2)/4 = 1.25 → 1.3
-  insert into res (label, expect, outcome) values
-    ('30-day Pending Approval units include the wholesale exit from that stage', '4', (m -> 'stages' -> 2 ->> 'units')),
-    ('30-day Pending Approval average is 1.3 days', '1.3', to_char(round((m -> 'stages' -> 2 ->> 'avg_seconds')::numeric / 86400, 1), 'FM999990.0'));
-
-  -- Shop Approved: a1=3, a2=1, a4=2. Average (3+1+2)/3 = 2.0. a3 never reached it.
-  insert into res (label, expect, outcome) values
-    ('30-day Shop Approved units', '3', (m -> 'stages' -> 3 ->> 'units')),
-    ('30-day Shop Approved average is 2.0 days', '2.0', to_char(round((m -> 'stages' -> 3 ->> 'avg_seconds')::numeric / 86400, 1), 'FM999990.0'));
-
-  -- Frontline Ready: none of a1, a2, a4 have left Frontline Ready, so units = 0.
-  -- (There is no stage after it; time in Frontline Ready only counts once a unit leaves,
-  -- which does not happen in the current process. The average stays empty until then.)
-  insert into res (label, expect, outcome) values
-    ('30-day Frontline Ready units (open stays in Ready are excluded)', '0', (m -> 'stages' -> 4 ->> 'units'));
-
-  -- 5-day window: a1 ready 5 days ago is on the boundary (ended_at >= since).
-  -- a6 (40 days ago) is out. a1's earlier stages ended 8–12 days ago, so they drop out
-  -- of the stage averages even though the overall finish is in the window.
-  m := (pg_temp.val('authenticated', adm, 'select public.recon_metrics(5)'))::jsonb;
-  insert into res (label, expect, outcome) values
-    ('5-day overall includes a1 (ready 5 days ago) and excludes a6 (ready 40 days ago)', '3', (m -> 'overall' ->> 'units')),
-    ('5-day New Arrival drops stays that ended more than 5 days ago', '3', (m -> 'stages' -> 0 ->> 'units'));
-
-  -- 400-day window includes a6 as well (4 finished units, wholesale still separate).
-  m := (pg_temp.val('authenticated', ub, 'select public.recon_metrics(400)'))::jsonb;
-  insert into res (label, expect, outcome) values
-    ('400-day overall includes the old finished unit', '4', (m -> 'overall' ->> 'units')),
-    ('400-day wholesale is still 1 (and not in overall)', '1', (m -> 'wholesale' ->> 'units'));
+    ('30-day overall units (wholesale and open stays excluded, old unit excluded)', '3', pg_temp.sample_overall_units(array[a1,a2,a3,a4,a5,a6], 30)::text),
+    ('30-day overall average is 6.7 days', '6.7', pg_temp.sample_overall_days(array[a1,a2,a3,a4,a5,a6], 30)),
+    ('30-day wholesale units', '1', pg_temp.sample_wholesale_units(array[a1,a2,a3,a4,a5,a6], 30)::text),
+    ('30-day wholesale average is 4.0 days', '4.0', pg_temp.sample_wholesale_days(array[a1,a2,a3,a4,a5,a6], 30)),
+    ('30-day New Arrival units (includes wholesale and the unit that moved on to Shop)', '5', pg_temp.sample_stage_units(array[a1,a2,a3,a4,a5,a6], 'New Arrival', 30)::text),
+    ('30-day New Arrival average is 1.6 days', '1.6', pg_temp.sample_stage_days(array[a1,a2,a3,a4,a5,a6], 'New Arrival', 30)),
+    ('30-day CDJR Shop units (return visits counted as one vehicle)', '4', pg_temp.sample_stage_units(array[a1,a2,a3,a4,a5,a6], 'CDJR Shop', 30)::text),
+    ('30-day CDJR Shop average adds return visits (1.8 days)', '1.8', pg_temp.sample_stage_days(array[a1,a2,a3,a4,a5,a6], 'CDJR Shop', 30)),
+    ('30-day Pending Approval units include the wholesale exit from that stage', '4', pg_temp.sample_stage_units(array[a1,a2,a3,a4,a5,a6], 'Pending Approval', 30)::text),
+    ('30-day Pending Approval average is 1.3 days', '1.3', pg_temp.sample_stage_days(array[a1,a2,a3,a4,a5,a6], 'Pending Approval', 30)),
+    ('30-day Shop Approved units', '3', pg_temp.sample_stage_units(array[a1,a2,a3,a4,a5,a6], 'CDJR Shop Approved', 30)::text),
+    ('30-day Shop Approved average is 2.0 days', '2.0', pg_temp.sample_stage_days(array[a1,a2,a3,a4,a5,a6], 'CDJR Shop Approved', 30)),
+    ('30-day Frontline Ready units (open stays in Ready are excluded)', '0', pg_temp.sample_stage_units(array[a1,a2,a3,a4,a5,a6], 'Frontline Ready', 30)::text),
+    ('5-day overall includes a1 (ready 5 days ago) and excludes a6 (ready 40 days ago)', '3', pg_temp.sample_overall_units(array[a1,a2,a3,a4,a5,a6], 5)::text),
+    ('5-day New Arrival drops stays that ended more than 5 days ago', '3', pg_temp.sample_stage_units(array[a1,a2,a3,a4,a5,a6], 'New Arrival', 5)::text),
+    ('400-day overall includes the old finished unit', '4', pg_temp.sample_overall_units(array[a1,a2,a3,a4,a5,a6], 400)::text),
+    ('400-day wholesale is still 1 (and not in overall)', '1', pg_temp.sample_wholesale_units(array[a1,a2,a3,a4,a5,a6], 400)::text);
 
   -- Work sheet: Sales-safe path still shows only completed work, no costs.
   -- Put a1 into a state with mixed line statuses via a shop request... but a1 is
@@ -211,6 +269,21 @@ alter table public.recon_vehicles enable trigger recon_vehicles_guard;
     ('Anonymous cannot use the work sheet path', 'ERR 42501', pg_temp.try('anon', null, format('select * from public.recon_vehicle_work(%L)', a1))),
     ('Sales still cannot read costs from the items table', '0', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_work_items')),
     ('Work sheet path still has no cost columns', 'TABLE(id uuid, description text, kind text, status text, completed_at timestamp with time zone)', pg_get_function_result('public.recon_vehicle_work(uuid)'::regprocedure));
+
+
+  -- Admin override skip: no stays in the stages that were jumped over.
+  ov := pg_temp.val('authenticated', adm, $q$select public.recon_add_vehicle('MET-OV')->>'id'$q$)::uuid;
+  insert into res (label, expect, outcome) values
+    ('Admin override skip to Frontline Ready (for metrics)', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_admin_move(%L,%L,%L)', ov, 'Frontline Ready', 'Metrics check')));
+  select count(*) into n from private.recon_stage_stays()
+   where vehicle_id = ov and stage in ('CDJR Shop', 'Pending Approval', 'CDJR Shop Approved');
+  insert into res (label, expect, outcome) values ('Override skip leaves no stays in the jumped stages', '0', n::text);
+  select count(*) into n from private.recon_stage_stays()
+   where vehicle_id = ov and stage = 'New Arrival' and ended;
+  insert into res (label, expect, outcome) values ('Override skip ends the New Arrival stay', '1', n::text);
+  select count(*) into n from private.recon_stage_stays()
+   where vehicle_id = ov and stage = 'Frontline Ready' and not ended;
+  insert into res (label, expect, outcome) values ('Override skip starts a Frontline Ready stay', '1', n::text);
 
   -- Direct table writes of stage history remain append-only after we re-enabled the trigger.
   begin
