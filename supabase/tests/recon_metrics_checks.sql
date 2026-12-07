@@ -5,7 +5,7 @@
 do $do$
 declare
   adm uuid; ua uuid; ub uuid; uc uuid; ud uuid;
-  a1 uuid; a2 uuid; a3 uuid; a4 uuid; a5 uuid; a6 uuid; ov uuid;
+  a1 uuid; a2 uuid; a3 uuid; a4 uuid; a5 uuid; a6 uuid; ov uuid; ms uuid;
   i1 uuid; i2 uuid; m jsonb; s text; n bigint;
   -- Fixed "now" is not available; times are set relative to clock. A long
   -- window (p_days = 400) is used so the constructed history is in range,
@@ -291,6 +291,33 @@ alter table public.recon_vehicles enable trigger recon_vehicles_guard;
     s := 'ok';
   exception when others then s := 'ERR ' || sqlstate || ': ' || sqlerrm; end;
   insert into res (label, expect, outcome) values ('History stays append-only after the metrics test', 'ERR 42501', s);
+
+  -- Metrics start: clip time before the start, and keep post-start time of a
+  -- stint that began earlier. Rolled back with the test.
+  ms := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('MET-START')->>'id'$q$)::uuid;
+  insert into public.recon_stage_events (vehicle_id, event_type, from_stage, to_stage, created_at) values
+    (ms, 'move', 'New Arrival', 'CDJR Shop', now() - interval '10 days'),
+    (ms, 'move', 'CDJR Shop', 'Pending Approval', now() - interval '2 days');
+  update private.recon_settings set metrics_start = now() - interval '5 days' where id;
+
+  m := (pg_temp.val('authenticated', ub, 'select public.recon_metrics(30)'))::jsonb;
+  insert into res (label, expect, outcome) values
+    ('Metrics payload includes the metrics start', 'true', (m ? 'metrics_start')::text),
+    ('A stint that ended before the metrics start is excluded', '0', (
+      select count(*)::text from private.recon_stage_stays() s
+       where s.vehicle_id = ms and s.stage = 'New Arrival' and s.ended
+         and s.ended_at >= (select metrics_start from private.recon_settings))),
+    ('A stint that began before the metrics start and ended after it is clipped, not dropped', '3.0', (
+      select to_char(round(extract(epoch from (s.ended_at - greatest(s.started_at, (select metrics_start from private.recon_settings))))::numeric / 86400, 1), 'FM999990.0')
+        from private.recon_stage_stays() s
+       where s.vehicle_id = ms and s.stage = 'CDJR Shop' and s.ended
+       limit 1));
+
+  insert into res (label, expect, outcome) values
+    ('Shop cannot change the metrics start', 'ERR 42501', pg_temp.try('authenticated', ua, 'select public.recon_set_metrics_start(now())')),
+    ('Approver cannot change the metrics start', 'ERR 42501', pg_temp.try('authenticated', ub, 'select public.recon_set_metrics_start(now())')),
+    ('Admin can change the metrics start', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_set_metrics_start(%L)', '2026-12-08 00:00:00 America/New_York'))),
+    ('Sales can read the metrics start', 'ok', pg_temp.try('authenticated', uc, 'select public.recon_metrics_start()'));
 
   update res set pass = case
     when expect = 'ERR' then outcome like 'ERR%'

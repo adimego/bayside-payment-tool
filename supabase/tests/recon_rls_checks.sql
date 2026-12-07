@@ -116,7 +116,7 @@ begin
   -- Approver ------------------------------------------------------------------
   insert into res (label, expect, outcome) values
     ('Approver cannot request approval (Shop only)', 'ERR 42501', pg_temp.try('authenticated', ub, format('select public.recon_move_stage(%L,%L)', v4, 'Pending Approval'))),
-    ('Wholesale blocked while any line is not declined', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', v2))),
+    ('Wholesale outside the all-declined path needs a reason', 'ERR 22023', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', v2))),
     ('Approver approves a line', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_decide_item(%L,%L)', i1, 'approved'))),
     ('A decided line cannot be decided again', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_decide_item(%L,%L,%L)', i1, 'declined', 'changed my mind'))),
     ('Cannot approve the vehicle while a line is pending', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_move_stage(%L,%L)', v2, 'CDJR Shop Approved')));
@@ -134,7 +134,7 @@ begin
 
   -- Wholesale -----------------------------------------------------------------
   insert into res (label, expect, outcome) values
-    ('Wholesale blocked outside Pending Approval', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', v1))),
+    ('Wholesale outside Pending Approval needs a reason', 'ERR 22023', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', v1))),
     ('Wholesale allowed when every line is declined', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L,%L)', v3, 'Not worth fixing')));
   select stage || '/' || coalesce(exit_outcome, 'none') || '/' || (exited_by = ub)::text into s from public.recon_vehicles where id = v3;
   insert into res (label, expect, outcome) values ('Wholesale vehicle records outcome and who marked it', 'Pending Approval/wholesale/true', s);

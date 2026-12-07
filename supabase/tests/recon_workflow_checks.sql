@@ -12,6 +12,7 @@ declare
   q_shop bigint; q_appr bigint; q_ok bigint;
   ra uuid; ra_name text; ra_at timestamptz; sv_parts numeric;
   ar1 uuid; ar2 uuid; ar3 uuid; evn bigint; qn bigint; sync jsonb;
+  nw1 uuid; ni1 uuid;
 begin
   execute $f$
     create function pg_temp.try(p_role text, p_uid uuid, p_sql text) returns text language plpgsql as $b$
@@ -67,6 +68,8 @@ begin
   delete from public.user_roles where user_id in (ua, ub, uc, ud);
   delete from public.user_roles where user_id = adm and role in ('sales', 'shop');
   insert into public.user_roles (user_id, role) values (ua, 'shop'), (ub, 'approver'), (uc, 'sales');
+  -- Live notification choices must not decide these checks. Rolled back with the test.
+  delete from public.recon_notify_prefs;
 
   -- Use dedicated vehicles so this does not depend on how many live units
   -- are still in New Arrival (or on Wholesale units that kept that stage).
@@ -203,7 +206,7 @@ begin
   insert into res (label, expect, outcome) values ('Approval note is kept', 'Looks right', s);
   insert into res (label, expect, outcome) values
     ('A decided line cannot be decided twice', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_decide_item(%L,%L)', ia, 'declined'))),
-    ('Wholesale is blocked once a line is approved', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', w1)));
+    ('Wholesale with an approved line needs a reason', 'ERR 22023', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', w1)));
 
   -- Completion and Frontline Ready ---------------------------------------------------------------
   insert into res (label, expect, outcome) values
@@ -240,7 +243,7 @@ begin
     ('Admin adds line items', 'true', (ix is not null and iy is not null)::text),
     ('Admin requests approval', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_move_stage(%L,%L)', w2, 'Pending Approval'))),
     ('Admin declines a line', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_decide_item(%L,%L,%L)', ix, 'declined', 'Not needed'))),
-    ('Wholesale blocked while one line is still pending, even for Admin', 'ERR 23514', pg_temp.try('authenticated', adm, format('select public.recon_mark_wholesale(%L)', w2))),
+    ('Wholesale with a pending line needs a reason, even for Admin', 'ERR 22023', pg_temp.try('authenticated', adm, format('select public.recon_mark_wholesale(%L)', w2))),
     ('Admin declines the last line', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_decide_item(%L,%L)', iy, 'declined')));
   select stage into s from public.recon_vehicles where id = w2;
   insert into res (label, expect, outcome) values ('All lines declined: the vehicle stays in Pending Approval', 'Pending Approval', s);
@@ -266,7 +269,7 @@ begin
   insert into res (label, expect, outcome) values ('A new line after a send-back opens a fresh request', '1', n::text);
   perform pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', w3, 'Pending Approval'));
   insert into res (label, expect, outcome) values
-    ('Old declined lines do not unlock Wholesale for the new request', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', w3)));
+    ('Old declined lines do not unlock Wholesale without a reason', 'ERR 22023', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', w3)));
   insert into res (label, expect, outcome) values
     ('Each request to Pending Approval queues one email (4 requests)', '4', (pg_temp.notify_count('Pending Approval') - q_appr)::text);
 
@@ -421,6 +424,46 @@ begin
   insert into res (label, expect, outcome) values
     ('Clients cannot call the approver email functions', 'ERR 42501', pg_temp.try('authenticated', ua, 'select private.recon_approver_emails()')),
     ('Clients cannot call the Shop email function', 'ERR 42501', pg_temp.try('authenticated', ua, 'select private.recon_shop_emails()'));
+
+  -- Line-item notes and Approver Wholesale from any stage --------------------
+  nw1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('NOTE-1', null, 2020, 'Ram', '1500', 'Big Horn')->>'id'$q$)::uuid;
+  perform pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', nw1, 'CDJR Shop'));
+  ni1 := pg_temp.val('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,100,50)->>''id''', nw1, 'Note line', 'required'))::uuid;
+
+  insert into res (label, expect, outcome) values
+    ('Shop can add a line note', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_add_item_note(%L,%L,false)', ni1, 'Waiting on the part'))),
+    ('Approver can add a line note', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_add_item_note(%L,%L,false)', ni1, 'Please check the price'))),
+    ('Admin can add a line note', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_add_item_note(%L,%L,true)', ni1, 'Quoted at the counter'))),
+    ('Sales cannot add a line note', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_add_item_note(%L,%L,false)', ni1, 'Sales note'))),
+    ('An empty line note is rejected', 'ERR 22023', pg_temp.try('authenticated', ua, format('select public.recon_add_item_note(%L,%L,false)', ni1, '   ')));
+
+  insert into res (label, expect, outcome) values
+    ('Notes are stamped with the author and time', '3', (select count(*)::text from public.recon_item_notes where item_id = ni1 and author_id is not null and author_name is not null and created_at is not null)),
+    ('Shop sees the note thread', '3', pg_temp.val('authenticated', ua, format('select count(*) from public.recon_list_item_notes(%L)', nw1))),
+    ('Sales sees notes that do not mention costs', '2', pg_temp.val('authenticated', uc, format('select count(*) from public.recon_list_item_notes(%L)', nw1))),
+    ('A note marked as mentioning costs is hidden from Sales', '0', pg_temp.val('authenticated', uc, format('select count(*) from public.recon_list_item_notes(%L) where mentions_cost', nw1))),
+    ('Direct reads of line notes are denied', 'ERR 42501', pg_temp.try('authenticated', adm, 'select body from public.recon_item_notes')),
+    ('Line notes cannot be edited', 'ERR 42501', pg_temp.try('authenticated', adm, format('update public.recon_item_notes set body = %L where item_id = %L', 'changed', ni1))),
+    ('Line notes cannot be deleted', 'ERR 42501', pg_temp.try('authenticated', adm, format('delete from public.recon_item_notes where item_id = %L', ni1)));
+
+  perform pg_temp.try('authenticated', ua, format('select public.recon_add_item_note(%L,%L,false)', ni1, 'Customer wants this, about $450'));
+  insert into res (label, expect, outcome) values
+    ('A note with a dollar amount is hidden from Sales automatically', '2', pg_temp.val('authenticated', uc, format('select count(*) from public.recon_list_item_notes(%L)', nw1))),
+    ('Shop still sees the dollar-amount note', '4', pg_temp.val('authenticated', ua, format('select count(*) from public.recon_list_item_notes(%L)', nw1)));
+
+  -- nw1 is in CDJR Shop with a pending line.
+  insert into res (label, expect, outcome) values
+    ('Shop cannot move a vehicle to Wholesale from CDJR Shop', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_mark_wholesale(%L,%L)', nw1, 'Sold at auction'))),
+    ('Sales cannot move a vehicle to Wholesale', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_mark_wholesale(%L,%L)', nw1, 'Sold at auction'))),
+    ('Approver Wholesale from CDJR Shop needs a reason', 'ERR 22023', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', nw1))),
+    ('Approver moves a CDJR Shop vehicle to Wholesale with a reason', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L,%L)', nw1, 'Sold at auction')));
+  select exit_outcome || '/' || (exited_by = ub)::text into s from public.recon_vehicles where id = nw1;
+  insert into res (label, expect, outcome) values
+    ('The anytime Wholesale exit is recorded with the approver', 'wholesale/true', s),
+    ('The history has Moved to Wholesale with the reason', '1', (select count(*)::text from public.recon_stage_events where vehicle_id = nw1 and event_type = 'wholesale' and actor_id = ub and note = 'Sold at auction')),
+    ('Pending lines stay pending after an anytime Wholesale', 'pending', (select status from public.recon_work_items where id = ni1)),
+    ('The open request is closed after Wholesale', '0', (select count(*)::text from public.recon_work_requests where vehicle_id = nw1 and status = 'open')),
+    ('The Wholesale unit is in the archive', 'Wholesale', pg_temp.val('authenticated', ua, format('select left_reason from public.recon_archive_list() where id = %L', nw1)));
 
   update res set pass = case
     when expect = 'ERR' then outcome like 'ERR%'

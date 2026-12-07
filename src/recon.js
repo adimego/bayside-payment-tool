@@ -187,3 +187,23 @@ export async function listVehicleQuotes(vehicleId) {
 export async function restoreReconVehicle(vehicleId) {
   return supabase.rpc('recon_restore_vehicle', { p_vehicle: vehicleId });
 }
+
+export async function listItemNotes(vehicleId) {
+  return supabase.rpc('recon_list_item_notes', { p_vehicle: vehicleId });
+}
+
+export async function addItemNote(itemId, body, mentionsCost) {
+  return supabase.rpc('recon_add_item_note', {
+    p_item: itemId,
+    p_body: body,
+    p_mentions_cost: Boolean(mentionsCost),
+  });
+}
+
+export async function getMetricsStart() {
+  return supabase.rpc('recon_metrics_start');
+}
+
+export async function setMetricsStart(start) {
+  return supabase.rpc('recon_set_metrics_start', { p_start: start });
+}

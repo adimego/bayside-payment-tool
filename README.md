@@ -303,3 +303,9 @@ Zurich Shield wording and colors come from [zurichshield.com](https://www.zurich
 
 - The service-role / secret key must never be committed. The publishable (anon) key is meant to be public and is in `src/supabase-config.js`.
 - All figures are estimates, not an offer of credit.
+
+**Line notes.** Shop, Approvers, and Admins can add notes to any line item through `recon_add_item_note`. Notes are append-only and stamped by the server with the author and time. They show as a thread under the item on the vehicle page, the approval queue, and archived vehicles. Sales see notes unless the note is marked as mentioning costs or contains a dollar amount. Notes never appear on the customer work sheet.
+
+**Wholesale anytime.** Approvers and Admins can move a vehicle to Wholesale from any active stage with a short reason, even when some lines are not declined. The reason is logged in the stage history as a Wholesale move with who and when. Line items keep their status, and the open request is closed. The old path (Pending Approval with every line declined) still works and doesn't need a reason. Shop and Sales can't do this.
+
+**Times and metrics start.** All recon times use days, hours, and minutes (for example `2d 4h 15m`, `3h 20m`, `45m`, `<1m`). Averages count only time on or after the metrics start, stored in `private.recon_settings` and set to Dec 8, 2026 00:00 Eastern. A stint that started earlier is clipped at the start. Time in stage on the board, vehicle page, and approval queue also counts from the later of stage entry and the metrics start. Admins can reset the start on the Shop time page.

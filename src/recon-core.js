@@ -19,22 +19,28 @@ export function nextStage(stage) {
   return i >= 0 && i < STAGES.length - 1 ? STAGES[i + 1] : null;
 }
 
-/** "42m", "5h", "1d 6h". Server time stamps in, plain words out. */
+/** "2d 4h 15m", "3h 20m", "45m", "<1m". Leading zero units are left out. */
 export function formatDuration(ms) {
-  if (!Number.isFinite(ms) || ms < 0) return '0m';
-  const mins = Math.floor(ms / 60000);
-  if (mins < 60) return `${mins}m`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
-  const d = Math.floor(hrs / 24);
-  const h = hrs % 24;
-  return h ? `${d}d ${h}h` : `${d}d`;
+  if (!Number.isFinite(ms) || ms <= 0) return '0m';
+  if (ms < 60000) return '<1m';
+  const totalMins = Math.floor(ms / 60000);
+  const d = Math.floor(totalMins / (60 * 24));
+  const h = Math.floor((totalMins % (60 * 24)) / 60);
+  const m = totalMins % 60;
+  const parts = [];
+  if (d) parts.push(`${d}d`);
+  if (h) parts.push(`${h}h`);
+  if (m) parts.push(`${m}m`);
+  return parts.join(' ') || '0m';
 }
 
-export function timeInStage(vehicle, now = Date.now()) {
-  const t = Date.parse(vehicle?.stage_entered_at);
-  if (!Number.isFinite(t)) return '';
-  return formatDuration(now - t);
+export function timeInStage(vehicle, now = Date.now(), metricsStart = null) {
+  const entered = Date.parse(vehicle?.stage_entered_at);
+  if (!Number.isFinite(entered)) return '';
+  let start = entered;
+  const floor = metricsStart ? Date.parse(metricsStart) : NaN;
+  if (Number.isFinite(floor) && floor > start) start = floor;
+  return formatDuration(now - start);
 }
 
 export function stageCounts(vehicles) {
@@ -234,7 +240,7 @@ export function queueSummary(queue) {
 export function describeEvent(e) {
   const who = e.actor_name || '';
   if (e.is_override) {
-    if (e.event_type === 'wholesale') return `${who || 'An admin'} marked this unit Wholesale (Admin move)`;
+    if (e.event_type === 'wholesale') return `${who || 'An admin'} moved this unit to Wholesale (Admin move)`;
     if (e.to_stage) return `${who || 'An admin'} moved this unit to ${e.to_stage} (Admin move)`;
     return `${who || 'An admin'} made an admin move`;
   }
@@ -246,7 +252,7 @@ export function describeEvent(e) {
     case 'return':
       return `${who || 'Someone'} sent this unit back to ${e.to_stage}`;
     case 'wholesale':
-      return `${who || 'An approver'} marked this unit Wholesale`;
+      return `${who || 'An approver'} moved this unit to Wholesale`;
     case 'archive':
       return 'Left the vAuto inventory';
     case 'restore':
@@ -297,13 +303,22 @@ export function formatStamp(iso) {
   }).format(d);
 }
 
-/** "8.8 days". Null or non-numeric is an em dash, the same as an empty average. */
+/** Same days/hours/minutes format as the board. Null or non-numeric is an em dash. */
 export function formatDays(seconds) {
   if (seconds === null || seconds === undefined || seconds === '') return '—';
   const n = Number(seconds);
   if (!Number.isFinite(n) || n < 0) return '—';
-  const days = Math.round((n / 86400) * 10) / 10;
-  return `${days.toFixed(1)} days`;
+  return formatDuration(n * 1000);
+}
+
+/** "Averages since Dec 8, 2026" in Eastern time. */
+export function formatMetricsSince(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric',
+  }).format(d);
+  return `Averages since ${day}`;
 }
 
 /** "Nov 7 – Dec 7, 2026 ET" for the rolling window, in Eastern time. */

@@ -754,3 +754,9 @@ body.sheet main { max-width: none; padding: 1rem 1rem 2rem; background: transpar
   .sheet-page { width: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
   @page { size: letter; margin: .7in .75in; }
 }
+.item-notes { margin-top: .45rem; }
+.note-thread { list-style: none; margin: 0 0 .4rem; padding: 0 0 0 .7rem; border-left: 2px solid var(--line); display: grid; gap: .35rem; font-size: .88rem; }
+.note-thread .when { display: block; font-size: .75rem; color: var(--muted); }
+.note-form { display: grid; gap: .35rem; }
+.note-form input[name="body"] { font: inherit; font-size: 16px; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 8px; width: 100%; box-sizing: border-box; }
+.note-form .btn { justify-self: start; }

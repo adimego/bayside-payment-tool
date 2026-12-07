@@ -8,6 +8,7 @@ import {
   markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
   getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
   listArchivedVehicles, listVehicleQuotes, restoreReconVehicle,
+  listItemNotes, addItemNote, getMetricsStart, setMetricsStart,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
@@ -15,11 +16,42 @@ import {
   moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
   itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
   formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
-  isArchived, archiveReason, archiveLeftAt, archiveVehicles,
+  isArchived, archiveReason, archiveLeftAt, archiveVehicles, formatMetricsSince,
 } from './recon-core.js';
 import { sharedQuoteUrl, customerFirstName } from './share.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+let metricsStartCache = null;
+async function metricsStart() {
+  if (metricsStartCache !== null) return metricsStartCache;
+  const { data, error } = await getMetricsStart();
+  metricsStartCache = error ? '' : (data || '');
+  return metricsStartCache;
+}
+
+function notesFor(notes, itemId) {
+  return (notes || []).filter((n) => n.item_id === itemId);
+}
+
+function noteThread(notes, itemId, canAdd) {
+  const rows = notesFor(notes, itemId);
+  const thread = rows.length ? `<ul class="note-thread">${rows.map((n) => `
+      <li><span class="when">${esc(n.author_name || 'Staff')} · ${esc(formatStamp(n.created_at))}</span>
+        <div>${esc(n.body)}</div></li>`).join('')}</ul>` : '';
+  const form = canAdd ? `<form class="note-form" data-note-item="${esc(itemId)}">
+      <input name="body" maxlength="1000" placeholder="Add a note" aria-label="Add a note" autocomplete="off">
+      <label class="role-box"><input type="checkbox" name="cost"> Mentions costs (hide from Sales)</label>
+      <button class="btn small" type="submit">Add note</button>
+    </form>` : '';
+  if (!thread && !form) return '';
+  return `<div class="item-notes">${thread}${form}</div>`;
+}
+
+function canAddNotes() {
+  return canShop() || canApprove();
+}
+
 const STAGE_KEY = 'bayside.recon.stage';
 const SHORT = { 'New Arrival': 'New Arrival', 'CDJR Shop': 'CDJR Shop', 'Pending Approval': 'Pending Approval', 'CDJR Shop Approved': 'Shop Approved', 'Frontline Ready': 'Frontline Ready' };
 
@@ -108,10 +140,11 @@ async function renderBoard(app, getInventory) {
       </form>
     </details>` : ''}`;
 
-  const [{ data, error }, wholesaleRes, archivedRes] = await Promise.all([
+  const [{ data, error }, wholesaleRes, archivedRes, startAt] = await Promise.all([
     listReconVehicles(),
     isAdmin() ? listWholesaleVehicles() : Promise.resolve({ data: [] }),
     listArchivedVehicles(),
+    metricsStart(),
   ]);
   const summary = document.getElementById('rc-summary');
   if (error) {
@@ -177,7 +210,7 @@ async function renderBoard(app, getInventory) {
         <div>
           <div class="title">${esc(vehicleTitle(v))}</div>
           <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${searching ? ` · ${esc(v.stage)}` : ''}</div>
-          <div class="nums"><span class="age">${esc(timeInStage(v, now))} in stage</span>${pend}</div>
+          <div class="nums"><span class="age">${esc(timeInStage(v, now, startAt))} in stage</span>${pend}</div>
         </div>
       </a>`;
     }).join('')}</div>` + archivedHtml + wholesaleHtml;
@@ -300,7 +333,7 @@ async function renderArchive(app, getInventory) {
 async function renderVehicle(app, stock, getInventory) {
   const invMap = inventoryByStock(getInventory());
   const showItems = canSeeItems();
-  const state = { v: null, events: [], items: [], approvals: [], sales: [], quotes: [], editingId: null, msg: '', err: '' };
+  const state = { v: null, events: [], items: [], approvals: [], sales: [], quotes: [], notes: [], startAt: '', editingId: null, msg: '', err: '' };
   app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
 
   async function load() {
@@ -310,12 +343,14 @@ async function renderVehicle(app, stock, getInventory) {
       return;
     }
     state.v = v;
-    const [evRes, itemRes, apprRes, salesRes, quoteRes] = await Promise.all([
+    const [evRes, itemRes, apprRes, salesRes, quoteRes, noteRes, startAt] = await Promise.all([
       listVehicleEvents(v.id),
       showItems ? listVehicleItems(v.id) : Promise.resolve({ data: [] }),
       showItems ? listVehicleApprovals(v.id) : Promise.resolve({ data: [] }),
       showItems ? Promise.resolve({ data: [] }) : listSalesWork(v.id),
       listVehicleQuotes(v.id),
+      listItemNotes(v.id),
+      metricsStart(),
     ]);
     state.events = evRes.data || [];
     state.items = itemRes.data || [];
@@ -323,6 +358,8 @@ async function renderVehicle(app, stock, getInventory) {
     state.sales = salesRes.data || [];
     if (quoteRes.error) console.error(quoteRes.error);
     state.quotes = quoteRes.data || [];
+    state.notes = noteRes.data || [];
+    state.startAt = startAt || '';
     draw();
   }
 
@@ -350,6 +387,7 @@ async function renderVehicle(app, stock, getInventory) {
       <div class="item-top"><div class="item-name">${esc(it.description)}</div><div class="item-cost">${esc(formatMoney(itemTotal(it)))}</div></div>
       <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div>
       ${stampLines(it)}
+      ${noteThread(state.notes, it.id, canAddNotes())}
       ${editable ? `<div class="qactions line-actions">
         <button class="btn small" type="button" data-act="edit" data-id="${esc(it.id)}">Edit</button>
         <button class="btn small" type="button" data-act="save-item" data-id="${esc(it.id)}">Save as item</button>
@@ -374,7 +412,7 @@ async function renderVehicle(app, stock, getInventory) {
     const progress = STAGES.map((s, i) => {
       const cls = i < cur ? 'done' : i === cur ? 'current' : '';
       const when = entered.get(s);
-      return `<div class="step ${cls}"><span class="dot"></span><span class="sl">${esc(s)}</span><span class="st">${i === cur ? esc(timeInStage(v, now)) + ' so far' : when && i < cur ? esc(formatEastern(when).replace(/, \d{4}/, '')) : ''}</span></div>`;
+      return `<div class="step ${cls}"><span class="dot"></span><span class="sl">${esc(s)}</span><span class="st">${i === cur ? esc(timeInStage(v, now, state.startAt)) + ' so far' : when && i < cur ? esc(formatEastern(when).replace(/, \d{4}/, '')) : ''}</span></div>`;
     }).join('');
 
     const message = state.err ? `<p class="form-msg err" role="status">${esc(state.err)}</p>` : state.msg ? `<p class="form-msg ok" role="status">${esc(state.msg)}</p>` : '';
@@ -387,7 +425,8 @@ async function renderVehicle(app, stock, getInventory) {
         <h2>Approved work</h2>
         ${state.sales.length ? state.sales.map((it) => `
           <div class="item"><div class="item-top"><div class="item-name">${esc(it.description)}</div></div>
-          <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div></div>`).join('')
+          <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div>
+          ${noteThread(state.notes, it.id, false)}</div>`).join('')
           : '<p class="hint">No approved work yet.</p>'}
       </div>` : `
       <div class="card">
@@ -437,7 +476,7 @@ async function renderVehicle(app, stock, getInventory) {
       ? `<span class="badge declined">Archived</span> ${esc(archiveReason(v) || 'Left the recon process')}${archiveLeftAt(v) ? ` · ${esc(formatEastern(archiveLeftAt(v)))}` : ''} · last stage ${esc(v.stage)}`
       : (isWholesale
         ? `<span class="badge declined">Wholesale</span> Left the recon process${v.exited_at ? ` · ${esc(formatEastern(v.exited_at))}` : ''}`
-        : `${esc(v.stage)} for ${esc(timeInStage(v, now))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}`);
+        : `${esc(v.stage)} for ${esc(timeInStage(v, now, state.startAt))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}`);
     app.innerHTML = `
       <div id="rc-vehicle">
         <a class="back" href="${archived ? '#/recon/archive' : '#/recon'}">${archived ? '← Archive' : '← Recon board'}</a>
@@ -475,6 +514,15 @@ async function renderVehicle(app, stock, getInventory) {
             </label>
             <label>Reason (optional)<input name="reason" maxlength="300" autocomplete="off"></label>
             <button class="btn" type="submit">Move vehicle</button>
+          </form>
+        </div>` : ''}
+        ${canApprove() && !archived && !isWholesale && !v.archived_at ? `
+        <div class="card">
+          <h2>Move to Wholesale</h2>
+          <p class="hint">Approvers can move this vehicle to Wholesale from any stage. A short reason is required. Line items stay as they are.</p>
+          <form data-form="wholesale-any" class="rc-form">
+            <label>Reason<input name="reason" maxlength="300" required autocomplete="off"></label>
+            <button class="btn danger" type="submit">Move to Wholesale</button>
           </form>
         </div>` : ''}
         <div class="card">
@@ -540,6 +588,29 @@ async function renderVehicle(app, stock, getInventory) {
   }
 
   async function onSubmit(e) {
+    const noteForm = e.target.closest('form[data-note-item]');
+    if (noteForm) {
+      e.preventDefault();
+      const body = (noteForm.body.value || '').trim();
+      if (!body) { state.err = 'Write a note first.'; state.msg = ''; draw(); return; }
+      const { error } = await addItemNote(noteForm.dataset.noteItem, body, noteForm.cost?.checked === true);
+      if (error) return fail(error, 'Could not add the note.');
+      state.msg = 'Note added.';
+      state.err = '';
+      return load();
+    }
+    const wsForm = e.target.closest('form[data-form="wholesale-any"]');
+    if (wsForm) {
+      e.preventDefault();
+      const reason = (wsForm.reason.value || '').trim();
+      if (!reason) { state.err = 'Add a short reason to move this vehicle to Wholesale.'; state.msg = ''; draw(); return; }
+      if (!confirm('Move this vehicle to Wholesale? It leaves the recon board and goes to the Archive.')) return;
+      const { error } = await markReconWholesale(state.v.id, reason);
+      if (error) return fail(error, 'Could not move this vehicle to Wholesale.');
+      state.msg = 'Moved to Wholesale.';
+      state.err = '';
+      return load();
+    }
     const form = e.target.closest('form[data-form]');
     if (!form) return;
     e.preventDefault();
@@ -719,6 +790,8 @@ async function renderApprovals(app, getInventory) {
   app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
   const me = currentProfile()?.id;
   const msgs = new Map();
+  let queueNotes = [];
+  let queueStart = '';
 
   async function load() {
     const res = await listApprovalQueue();
@@ -726,6 +799,13 @@ async function renderApprovals(app, getInventory) {
       app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="form-msg err">${esc(res.error.message || 'Could not load the queue.')}</p></div>`;
       return;
     }
+    const ids = (res.vehicles || []).map((v) => v.id);
+    const [noteLists, startAt] = await Promise.all([
+      Promise.all(ids.map((id) => listItemNotes(id))),
+      metricsStart(),
+    ]);
+    queueNotes = noteLists.flatMap((r) => r.data || []);
+    queueStart = startAt || '';
     draw(buildQueue(res.vehicles, res.requests, res.items, res.approvals));
   }
 
@@ -739,6 +819,7 @@ async function renderApprovals(app, getInventory) {
       </div>
       <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div>
       ${d ? `<div class="item-who">${esc(who)} ${d.decision === 'approved' ? 'approved' : 'declined'} this item · ${esc(formatStamp(d.decided_at))}${d.notes ? ` · “${esc(d.notes)}”` : ''}</div>` : ''}
+      ${noteThread(queueNotes, it.id, true)}
       ${it.status === 'pending' ? `
         <input class="line-note" data-note-for="${esc(it.id)}" maxlength="300" placeholder="Note (optional)" aria-label="Note for ${esc(it.description)}" autocomplete="off">
         <div class="line-actions rc-decide">
@@ -761,21 +842,36 @@ async function renderApprovals(app, getInventory) {
           return `<div class="card" data-vehicle="${esc(q.vehicle.id)}">
             <div class="req-head">
               <div class="veh">${esc(vehicleTitle(q.vehicle))}</div>
-              <div class="meta">Stock ${esc(q.vehicle.stock)} · Requested by ${esc(q.request.requested_by_name || 'Shop')}, ${esc(formatStamp(q.request.requested_at))} · ${esc(timeInStage(q.vehicle, now))} in stage</div>
+              <div class="meta">Stock ${esc(q.vehicle.stock)} · Requested by ${esc(q.request.requested_by_name || 'Shop')}, ${esc(formatStamp(q.request.requested_at))} · ${esc(timeInStage(q.vehicle, now, queueStart))} in stage</div>
               <a class="btn small" href="#/recon/vehicle/${encodeURIComponent(q.vehicle.stock)}">Open vehicle</a>
             </div>
             ${q.items.map(lineHtml).join('')}
             ${m ? `<p class="form-msg err" role="status">${esc(m)}</p>` : ''}
             <div class="wholesale">
-              <button class="btn danger" type="button" data-act="wholesale" data-vehicle="${esc(q.vehicle.id)}" ${ws.enabled ? '' : 'disabled'}>Mark Wholesale</button>
+              <input class="line-note" data-wholesale-reason="${esc(q.vehicle.id)}" maxlength="300" placeholder="Reason (required unless every line is declined)" aria-label="Wholesale reason">
+              <button class="btn danger" type="button" data-act="wholesale" data-vehicle="${esc(q.vehicle.id)}">Move to Wholesale</button>
               ${ws.enabled ? `<button class="btn" type="button" data-act="sendback" data-vehicle="${esc(q.vehicle.id)}">Send back to the shop</button>` : ''}
-              <p class="hint">${esc(ws.hint)}</p>
+              <p class="hint">${ws.enabled ? 'Every line is declined, so a reason is optional.' : 'Approvers can move this vehicle to Wholesale with a short reason, even if some lines are not declined.'}</p>
             </div>
           </div>`;
         }).join('')}
       </div>`;
     void invMap;
-    document.getElementById('rc-queue').addEventListener('click', onClick);
+    const root = document.getElementById('rc-queue');
+    root.addEventListener('click', onClick);
+    root.addEventListener('submit', async (e) => {
+      const form = e.target.closest('form[data-note-item]');
+      if (!form) return;
+      e.preventDefault();
+      const body = (form.body.value || '').trim();
+      if (!body) return;
+      const { error } = await addItemNote(form.dataset.noteItem, body, form.cost?.checked === true);
+      if (error) {
+        const card = form.closest('[data-vehicle]');
+        if (card) msgs.set(card.dataset.vehicle, error.message || 'Could not add the note.');
+      }
+      load();
+    });
   }
 
   async function onClick(e) {
@@ -791,8 +887,9 @@ async function renderApprovals(app, getInventory) {
       const note = card.querySelector(`[data-note-for="${btn.dataset.id}"]`)?.value.trim() || null;
       ({ error } = await decideWorkItem(btn.dataset.id, act, note));
     } else if (act === 'wholesale') {
-      if (!confirm('Mark this vehicle Wholesale? It leaves the recon process.')) { btn.disabled = false; return; }
-      ({ error } = await markReconWholesale(btn.dataset.vehicle, null));
+      const reason = card.querySelector(`[data-wholesale-reason="${btn.dataset.vehicle}"]`)?.value.trim() || null;
+      if (!confirm('Move this vehicle to Wholesale? It leaves the recon board and goes to the Archive.')) { btn.disabled = false; return; }
+      ({ error } = await markReconWholesale(btn.dataset.vehicle, reason));
     } else if (act === 'sendback') {
       if (!confirm('Send this vehicle back to CDJR Shop?')) { btn.disabled = false; return; }
       ({ error } = await moveReconStage(btn.dataset.vehicle, 'CDJR Shop', 'All lines declined'));
@@ -825,6 +922,15 @@ async function renderMetrics(app) {
       <div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div>
     </div>
     <p class="hint">Rolling 30-day averages · ${esc(formatRange(data.since, data.until))}</p>
+    ${data.metrics_start ? `<p class="hint">${esc(formatMetricsSince(data.metrics_start))}. Time before that start is not counted.</p>` : ''}
+    ${isAdmin() ? `
+    <form class="rc-form" id="rc-metrics-start">
+      <label>Metrics start (Eastern time)
+        <input type="datetime-local" name="start" required>
+      </label>
+      <button class="btn small" type="submit">Reset metrics start</button>
+      <span class="roles-msg hint" role="status"></span>
+    </form>` : ''}
     <div class="card">
       <h2>Overall recon time</h2>
       <div class="metric-hero">

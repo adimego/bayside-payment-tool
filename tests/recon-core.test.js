@@ -4,7 +4,7 @@ import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
   isArchived, archiveReason, archiveLeftAt, archiveVehicles,
-  normalizeMobile, isValidMobile, smsAlertText,
+  normalizeMobile, isValidMobile, smsAlertText, formatMetricsSince,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
   queueSummary, buildTimeline, formatStamp, overrideTargets, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
@@ -25,6 +25,9 @@ test('formatDuration is short and readable', () => {
   assert.equal(formatDuration(0), '0m');
   assert.equal(formatDuration(42 * 60000), '42m');
   assert.equal(formatDuration(5 * 3600000), '5h');
+  assert.equal(formatDuration((2 * 86400 + 4 * 3600 + 15 * 60) * 1000), '2d 4h 15m');
+  assert.equal(formatDuration((3 * 3600 + 20 * 60) * 1000), '3h 20m');
+  assert.equal(formatDuration(30 * 1000), '<1m');
   assert.equal(formatDuration(30 * 3600000), '1d 6h');
   assert.equal(formatDuration(48 * 3600000), '2d');
   assert.equal(formatDuration(-5), '0m');
@@ -185,11 +188,11 @@ test('timeline wording', () => {
   assert.equal(describeEvent({ event_type: 'arrival' }), 'Arrived from the vAuto report');
   assert.equal(describeEvent({ event_type: 'arrival', actor_name: 'Jo' }), 'Jo added this vehicle');
   assert.equal(describeEvent({ event_type: 'move', actor_name: 'Jo', to_stage: 'CDJR Shop' }), 'Jo moved this unit to CDJR Shop');
-  assert.equal(describeEvent({ event_type: 'wholesale', actor_name: 'Mo' }), 'Mo marked this unit Wholesale');
+  assert.equal(describeEvent({ event_type: 'wholesale', actor_name: 'Mo' }), 'Mo moved this unit to Wholesale');
   assert.equal(describeEvent({ event_type: 'move', is_override: true, actor_name: 'Adam Lyons', to_stage: 'Frontline Ready' }),
     'Adam Lyons moved this unit to Frontline Ready (Admin move)');
   assert.equal(describeEvent({ event_type: 'wholesale', is_override: true, actor_name: 'Adam Lyons' }),
-    'Adam Lyons marked this unit Wholesale (Admin move)');
+    'Adam Lyons moved this unit to Wholesale (Admin move)');
   assert.equal(describeEvent({ event_type: 'archive' }), 'Left the vAuto inventory');
   assert.equal(describeEvent({ event_type: 'restore' }), 'Back in the vAuto inventory');
   assert.equal(describeEvent({ event_type: 'restore', actor_name: 'Adam Lyons' }), 'Adam Lyons restored this vehicle');
@@ -210,14 +213,14 @@ test('timestamps show in Eastern time', () => {
   assert.equal(formatEastern('nope'), '');
 });
 
-test('formatDays is one decimal, or an em dash when there is no average', () => {
-  assert.equal(formatDays(8.8 * 86400), '8.8 days');
-  assert.equal(formatDays(0.9 * 86400), '0.9 days');
-  assert.equal(formatDays(0), '0.0 days');
+test('formatDays uses days, hours, and minutes, or an em dash when there is no average', () => {
+  assert.equal(formatDays(8.8 * 86400), '8d 19h 12m');
+  assert.equal(formatDays(0.9 * 86400), '21h 36m');
+  assert.equal(formatDays(0), '0m');
   assert.equal(formatDays(null), '—');
   assert.equal(formatDays(undefined), '—');
   assert.equal(formatDays(-1), '—');
-  assert.equal(formatDays(1.75 * 86400), '1.8 days');
+  assert.equal(formatDays(45 * 60), '45m');
 });
 
 test('the 30-day range is labeled in Eastern time', () => {
@@ -238,7 +241,7 @@ test('bar widths are a percent of the longest stage, empty averages stay at zero
   ]);
   assert.equal(rows[1].width, 100);
   assert.equal(rows[0].width, 25);
-  assert.equal(rows[0].label, '0.9 days');
+  assert.equal(rows[0].label, '21h 36m');
   assert.equal(rows[2].width, 0);
   assert.equal(rows[2].label, '—');
 });
@@ -303,4 +306,16 @@ test('text alerts stay short, plain, and have no link', () => {
   });
   assert.ok(long.length <= 140);
   assert.ok(long.endsWith('...'));
+});
+
+test('metrics start label is the Eastern calendar day', () => {
+  assert.equal(formatMetricsSince('2026-12-08T05:00:00Z'), 'Averages since Dec 8, 2026');
+});
+
+test('time in stage starts at the metrics start when that is later', () => {
+  const now = Date.parse('2026-12-07T21:00:00Z');
+  const start = '2026-12-08T05:00:00Z';
+  assert.equal(timeInStage({ stage_entered_at: '2026-12-01T12:00:00Z' }, now, start), '0m');
+  const later = Date.parse('2026-12-08T09:15:00Z');
+  assert.equal(timeInStage({ stage_entered_at: '2026-12-01T12:00:00Z' }, later, start), '4h 15m');
 });
