@@ -156,3 +156,8 @@ export async function listApprovalQueue() {
   if (aRes.error) return { error: aRes.error };
   return { vehicles, requests: rRes.data || [], items: iRes.data || [], approvals: aRes.data || [] };
 }
+
+export async function getReconMetrics(days = 30) {
+  return supabase.rpc('recon_metrics', { p_days: days });
+}
+

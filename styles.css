@@ -700,3 +700,53 @@ body.ad-dialog-open { overflow: hidden; }
 .wholesale .btn { width: 100%; }
 .wholesale .hint { margin: 0; }
 .btn:disabled, .btn[disabled] { opacity: .45; cursor: not-allowed; background: var(--bg); color: var(--muted); border-color: var(--line); }
+
+/* Recon: shop time metrics and the customer work sheet */
+.metric-hero { text-align: center; padding: .6rem 0 .2rem; }
+.metric-hero .amt { font-size: 2.2rem; font-weight: 800; color: var(--red); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.metric-hero .sub { margin-top: .25rem; color: var(--muted); }
+.bar-row { display: grid; grid-template-columns: 1fr auto; gap: .2rem .7rem; align-items: center; margin: .7rem 0; }
+.bar-name { font-size: .82rem; font-weight: 700; }
+.bar-val { font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bar-track { grid-column: 1 / -1; height: 10px; background: #efeded; border-radius: 999px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--red); border-radius: 999px; }
+.stat-row { display: flex; justify-content: space-between; gap: .6rem; font-size: .9rem; padding: .35rem 0; border-bottom: 1px solid var(--line); }
+.stat-row:last-child { border-bottom: 0; }
+.stat-row span:last-child { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+body.sheet { background: #efeded; }
+body.sheet .site-header,
+body.sheet .tabs,
+body.sheet .site-footer,
+body.sheet .chat-launch { display: none; }
+body.sheet main { max-width: none; padding: 1rem 1rem 2rem; background: transparent; }
+.sheet-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; max-width: 8.5in; margin: 0 auto .8rem; }
+.sheet-frame { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.sheet-page { width: 8.5in; min-width: 8.5in; min-height: 11in; margin: 0 auto; padding: .7in .75in; color: var(--ink); background: #fff; box-shadow: 0 2px 16px rgba(35, 31, 32, 0.12); box-sizing: border-box; }
+.sheet-brand { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; border-bottom: 3px solid var(--red); padding-bottom: .7rem; }
+.sheet-brand img { height: 56px; width: auto; }
+.sheet-addr { text-align: right; font-size: .8rem; color: var(--muted); line-height: 1.4; }
+.sheet-addr strong { color: var(--ink); }
+.sheet-page h1 { font-size: 1.45rem; margin: 1rem 0 .35rem; }
+.sheet-lead { color: var(--muted); margin: 0 0 1rem; }
+.veh-block { border: 1px solid var(--line); border-radius: 8px; padding: .8rem 1rem; margin-bottom: 1.1rem; }
+.veh-block h2 { margin: 0 0 .35rem; }
+.veh-block p { margin: 0; font-size: .95rem; }
+.work-table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+.work-table th { text-align: left; font-size: .75rem; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid var(--ink); padding: .4rem 0; }
+.work-table td { padding: .65rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.work-table td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sheet-foot { margin-top: 1.4rem; font-size: .75rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: .7rem; }
+
+@media print {
+  body.sheet { background: #fff; }
+  body.sheet .sheet-toolbar,
+  body.sheet .site-header,
+  body.sheet .tabs,
+  body.sheet .site-footer,
+  body.sheet .chat-launch { display: none !important; }
+  body.sheet main { padding: 0; margin: 0; max-width: none; }
+  .sheet-frame { overflow: visible; }
+  .sheet-page { width: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; box-shadow: none; }
+  @page { size: letter; margin: .7in .75in; }
+}

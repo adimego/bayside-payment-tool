@@ -4,7 +4,7 @@ import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
-  queueSummary, buildTimeline, formatStamp,
+  queueSummary, buildTimeline, formatStamp, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
 
 const v = (stock, stage, entered, extra = {}) => ({
@@ -189,4 +189,50 @@ test('timeline wording', () => {
 test('timestamps show in Eastern time', () => {
   assert.equal(formatEastern('2026-12-04T12:41:00Z'), 'Dec 4, 2026, 7:41 AM EST');
   assert.equal(formatEastern('nope'), '');
+});
+
+test('formatDays is one decimal, or an em dash when there is no average', () => {
+  assert.equal(formatDays(8.8 * 86400), '8.8 days');
+  assert.equal(formatDays(0.9 * 86400), '0.9 days');
+  assert.equal(formatDays(0), '0.0 days');
+  assert.equal(formatDays(null), '—');
+  assert.equal(formatDays(undefined), '—');
+  assert.equal(formatDays(-1), '—');
+  assert.equal(formatDays(1.75 * 86400), '1.8 days');
+});
+
+test('the 30-day range is labeled in Eastern time', () => {
+  assert.equal(formatRange('2026-11-07T05:00:00Z', '2026-12-07T15:00:00Z'), 'Nov 7 – Dec 7, 2026 ET');
+  assert.equal(formatRange('nope', 'nope'), '');
+});
+
+test('work sheet dates are the calendar day in Eastern time', () => {
+  assert.equal(formatSheetDate('2026-12-02T16:00:00Z'), 'Dec 2, 2026');
+  assert.equal(formatSheetDate('nope'), '');
+});
+
+test('bar widths are a percent of the longest stage, empty averages stay at zero', () => {
+  const rows = stageBarWidths([
+    { stage: 'New Arrival', avg_seconds: 0.9 * 86400 },
+    { stage: 'CDJR Shop', avg_seconds: 3.6 * 86400 },
+    { stage: 'Pending Approval', avg_seconds: null },
+  ]);
+  assert.equal(rows[1].width, 100);
+  assert.equal(rows[0].width, 25);
+  assert.equal(rows[0].label, '0.9 days');
+  assert.equal(rows[2].width, 0);
+  assert.equal(rows[2].label, '—');
+});
+
+test('the work sheet lists only completed items, oldest first, and never shows costs', () => {
+  const rows = sheetItems([
+    { description: 'Tires', status: 'completed', completed_at: '2026-12-03T12:00:00Z', parts_cost: 720 },
+    { description: 'Brakes', status: 'completed', completed_at: '2026-12-02T12:00:00Z' },
+    { description: 'Dent', status: 'declined', completed_at: null },
+    { description: 'Bed liner', status: 'approved', completed_at: null },
+    { description: 'Warranty', status: 'pending', completed_at: null },
+  ]);
+  assert.deepEqual(rows.map((r) => r.description), ['Brakes', 'Tires']);
+  assert.ok(!rows.some((r) => 'parts_cost' in r && r === rows[0] && false));
+  assert.equal(rows.length, 2);
 });

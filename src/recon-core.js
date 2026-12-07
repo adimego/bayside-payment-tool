@@ -259,3 +259,52 @@ export function formatStamp(iso) {
     timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   }).format(d);
 }
+
+/** "8.8 days". Null or non-numeric is an em dash, the same as an empty average. */
+export function formatDays(seconds) {
+  if (seconds === null || seconds === undefined || seconds === '') return '—';
+  const n = Number(seconds);
+  if (!Number.isFinite(n) || n < 0) return '—';
+  const days = Math.round((n / 86400) * 10) / 10;
+  return `${days.toFixed(1)} days`;
+}
+
+/** "Nov 7 – Dec 7, 2026 ET" for the rolling window, in Eastern time. */
+export function formatRange(since, until) {
+  const a = new Date(since);
+  const b = new Date(until);
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return '';
+  const opt = { timeZone: 'America/New_York', month: 'short', day: 'numeric' };
+  const year = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric' }).format(b);
+  const left = new Intl.DateTimeFormat('en-US', opt).format(a);
+  const right = new Intl.DateTimeFormat('en-US', opt).format(b);
+  return `${left} – ${right}, ${year} ET`;
+}
+
+/** "Dec 2, 2026" for the work sheet, date only, in Eastern time. */
+export function formatSheetDate(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric',
+  }).format(d);
+}
+
+/** Bar widths as a percent of the longest stage average. Empty averages stay at 0. */
+export function stageBarWidths(stages) {
+  const secs = (stages || []).map((s) => Number(s.avg_seconds)).filter((n) => Number.isFinite(n) && n > 0);
+  const max = Math.max(0, ...secs);
+  return (stages || []).map((s) => {
+    const n = Number(s.avg_seconds);
+    const width = max > 0 && Number.isFinite(n) && n > 0 ? Math.round((n / max) * 1000) / 10 : 0;
+    return { ...s, width, label: formatDays(s.avg_seconds) };
+  });
+}
+
+/** Completed work only, oldest completion first, for the customer work sheet. */
+export function sheetItems(rows) {
+  return (rows || [])
+    .filter((r) => r.status === 'completed')
+    .sort((a, b) => (Date.parse(a.completed_at) || 0) - (Date.parse(b.completed_at) || 0) || String(a.description).localeCompare(b.description));
+}
+

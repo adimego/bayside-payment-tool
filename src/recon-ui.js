@@ -6,12 +6,14 @@ import {
   listReconVehicles, listPendingItems, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
   listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
   markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
+  getReconMetrics,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
   STAGES, ROLES, stageCounts, boardVehicles, pendingCountMap, timeInStage, vehicleTitle, stageIndex,
   moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
   itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
+  formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from './recon-core.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -53,11 +55,14 @@ function photoFor(v, invMap) {
 }
 
 export async function renderRecon(app, parts = [], getInventory = () => []) {
+  document.body.classList.remove('sheet');
   if (!gate(app)) return;
   if (parts[1] === 'vehicle' && parts[2] && parts[3] === 'saved') return renderSavedItems(app, decodeURIComponent(parts[2]), getInventory);
+  if (parts[1] === 'vehicle' && parts[2] && parts[3] === 'sheet') return renderWorksheet(app, decodeURIComponent(parts[2]));
   if (parts[1] === 'vehicle' && parts[2]) return renderVehicle(app, decodeURIComponent(parts[2]), getInventory);
   if (parts[1] === 'saved') return renderSavedItems(app, null, getInventory);
   if (parts[1] === 'approvals') return renderApprovals(app, getInventory);
+  if (parts[1] === 'metrics') return renderMetrics(app);
   return renderBoard(app, getInventory);
 }
 
@@ -76,6 +81,7 @@ async function renderBoard(app, getInventory) {
     <p class="hint" id="rc-summary">Loading…</p>
     <div class="rc-links">
       ${canApprove() ? '<a class="btn small primary" href="#/recon/approvals" id="rc-queue-link">Approval queue</a>' : ''}
+      ${canApprove() ? '<a class="btn small" href="#/recon/metrics">Shop time</a>' : ''}
       ${showItems ? '<a class="btn small" href="#/recon/saved">Saved items</a>' : ''}
     </div>
     <div class="stages" id="rc-stages" role="tablist" aria-label="Recon stages"></div>
@@ -331,6 +337,7 @@ async function renderVehicle(app, stock, getInventory) {
               <h1 class="rc-title">${esc(vehicleTitle(v))}</h1>
               <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
               <p class="hint">${esc(v.stage)} for ${esc(timeInStage(v, now))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}</p>
+              <p><a class="btn small" href="#/recon/vehicle/${encodeURIComponent(v.stock)}/sheet">Print work sheet</a></p>
             </div>
           </div>
           <div class="progress" aria-label="Recon progress">${progress}</div>
@@ -644,4 +651,109 @@ async function renderApprovals(app, getInventory) {
   }
 
   await load();
+}
+
+async function renderMetrics(app) {
+  if (!canApprove()) {
+    app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><h1>Shop time</h1><p>Shop time is for Approvers and Admins.</p></div>';
+    return;
+  }
+  app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
+  const { data, error } = await getReconMetrics(30);
+  if (error || !data) {
+    app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="form-msg err">${esc(error?.message || 'Could not load shop time.')}</p></div>`;
+    return;
+  }
+  const bars = stageBarWidths(data.stages || []);
+  const overallUnits = Number(data.overall?.units) || 0;
+  const wholesaleUnits = Number(data.wholesale?.units) || 0;
+  const unitWord = (n) => (n === 1 ? 'unit' : 'units');
+  app.innerHTML = `
+    <div class="staff-head">
+      <h1>Shop time</h1>
+      <div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div>
+    </div>
+    <p class="hint">Rolling 30-day averages · ${esc(formatRange(data.since, data.until))}</p>
+    <div class="card">
+      <h2>Overall recon time</h2>
+      <div class="metric-hero">
+        <div class="amt">${esc(formatDays(data.overall?.avg_seconds))}</div>
+        <div class="sub">New Arrival to Frontline Ready · ${overallUnits} ${unitWord(overallUnits)} finished</div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Time in each stage</h2>
+      ${bars.map((s) => `
+        <div class="bar-row">
+          <div class="bar-name">${esc(s.stage)}</div>
+          <div class="bar-val">${esc(s.label)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${s.width}%"></div></div>
+        </div>`).join('')}
+      <p class="hint">Averages include vehicles that left that stage in the last 30 days. Return visits to a stage are added together. Time in Frontline Ready appears once a unit leaves that stage (for example, when it is sold and leaves the inventory).</p>
+    </div>
+    <div class="card">
+      <h2>Wholesale exits</h2>
+      <p class="hint" style="margin:0 0 .6rem">Excluded from overall recon time, because these units do not reach Frontline Ready.</p>
+      <div class="stat-row"><span>Units marked Wholesale</span><span>${wholesaleUnits}</span></div>
+      <div class="stat-row"><span>Average time to exit</span><span>${esc(formatDays(data.wholesale?.avg_seconds))}</span></div>
+    </div>`;
+}
+
+async function renderWorksheet(app, stock) {
+  document.body.classList.add('sheet');
+  app.innerHTML = '<div class="sheet-toolbar"><a class="back" href="#/recon">← Recon board</a></div><div class="card"><p class="hint">Loading…</p></div>';
+  const { data: v, error } = await getReconVehicle(stock);
+  if (error || !v) {
+    document.body.classList.remove('sheet');
+    app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="${error ? 'form-msg err' : 'hint'}">${esc(error?.message || `Stock ${stock} is not on the recon board.`)}</p></div>`;
+    return;
+  }
+  const back = `#/recon/vehicle/${encodeURIComponent(v.stock)}`;
+  const { data, error: wErr } = await listSalesWork(v.id);
+  if (wErr) {
+    document.body.classList.remove('sheet');
+    app.innerHTML = `<a class="back" href="${back}">← Vehicle</a><div class="card"><p class="form-msg err">${esc(wErr.message || 'Could not load the work sheet.')}</p></div>`;
+    return;
+  }
+  const items = sheetItems(data || []);
+  app.innerHTML = `
+    <div class="sheet-toolbar">
+      <a class="back" href="${back}">← Vehicle</a>
+      <button class="btn primary" type="button" id="rc-print">Print</button>
+    </div>
+    <div class="sheet-frame"><div class="sheet-page">
+      <div class="sheet-brand">
+        <img src="assets/bayside-wordmark@2x.png" width="129" height="56" alt="Bayside">
+        <div class="sheet-addr">
+          <strong>Bayside Chrysler Dodge Jeep Ram</strong><br>
+          16045 James Madison Pkwy<br>
+          King George, VA 22485<br>
+          (540) 775-2277
+        </div>
+      </div>
+      <h1>Work completed on this vehicle</h1>
+      <p class="sheet-lead">A record of recon work finished at Bayside, for your files.</p>
+      <div class="veh-block">
+        <h2>${esc(vehicleTitle(v))}</h2>
+        <p>Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</p>
+      </div>
+      <table class="work-table">
+        <thead>
+          <tr><th>Work completed</th><th>Type</th><th>Completed</th></tr>
+        </thead>
+        <tbody>
+          ${items.length ? items.map((it) => `
+            <tr>
+              <td>${esc(it.description)}</td>
+              <td>${esc(kindLabel(it.kind))}</td>
+              <td>${esc(formatSheetDate(it.completed_at))}</td>
+            </tr>`).join('') : '<tr><td colspan="3">No work has been completed on this vehicle yet.</td></tr>'}
+        </tbody>
+      </table>
+      <p class="sheet-foot">
+        Bayside Chrysler Dodge Jeep Ram · King George, VA · baysidecdjrva.com<br>
+        This list includes only work completed on this vehicle. It is provided for customer records.
+      </p>
+    </div></div>`;
+  document.getElementById('rc-print').addEventListener('click', () => window.print());
 }
