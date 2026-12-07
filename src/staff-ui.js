@@ -20,6 +20,8 @@ import {
   adminDeactivate,
   adminListRoles,
   adminSetRoles,
+  listNotifyPrefs,
+  setNotifyPrefs,
 } from './staff.js';
 import { ROLES, rolesForProfile } from './recon-core.js';
 import { vehiclePhotoHtml } from './inventory.js';
@@ -28,6 +30,43 @@ import { customQuoteHash } from './custom-vehicle.js';
 import { LINKS } from './quote.js';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+
+
+function notifyBoxes(userId, pref) {
+  const shop = Boolean(pref?.shop_stage);
+  const approval = Boolean(pref?.approval_request);
+  return `<fieldset class="roles" data-notify-for="${esc(userId)}">
+      <legend class="hint">Email notifications</legend>
+      <label class="role-box"><input type="checkbox" data-notify="shop_stage"${shop ? ' checked' : ''}> Shop stage emails</label>
+      <label class="role-box"><input type="checkbox" data-notify="approval_request"${approval ? ' checked' : ''}> Approval request emails</label>
+      <span class="roles-msg hint" role="status"></span>
+    </fieldset>`;
+}
+
+function bindNotifyToggles(root) {
+  if (!root) return;
+  root.addEventListener('change', async (e) => {
+    const box = e.target.closest('input[data-notify]');
+    if (!box) return;
+    const wrap = box.closest('[data-notify-for]');
+    if (!wrap) return;
+    const boxes = [...wrap.querySelectorAll('input[data-notify]')];
+    const shop = boxes.find((b) => b.dataset.notify === 'shop_stage')?.checked === true;
+    const approval = boxes.find((b) => b.dataset.notify === 'approval_request')?.checked === true;
+    const msg = wrap.querySelector('.roles-msg');
+    boxes.forEach((b) => { b.disabled = true; });
+    if (msg) msg.textContent = 'Saving…';
+    const { error } = await setNotifyPrefs(wrap.dataset.notifyFor, shop, approval);
+    boxes.forEach((b) => { b.disabled = false; });
+    if (error) {
+      box.checked = !box.checked;
+      if (msg) msg.textContent = errText(error, 'Could not save.');
+    } else if (msg) {
+      msg.textContent = 'Saved';
+    }
+  });
+}
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function errText(error, fallback) {
@@ -240,6 +279,11 @@ async function renderMyQuotes(app) {
         <button class="btn small" type="button" id="so">Sign out</button>
       </div>
     </div>
+    <div class="card" id="mq-notify-card">
+      <h2>Email notifications</h2>
+      <p class="hint">Shop stage emails go out when a vehicle enters CDJR Shop or CDJR Shop Approved. Approval request emails go out when a vehicle enters Pending Approval. Admins are not sent Shop emails unless that box is on.</p>
+      <div id="mq-notify"><p class="hint">Loading…</p></div>
+    </div>
     <div class="card">
       <label for="mq-search">Search</label>
       <input id="mq-search" type="search" placeholder="Customer, stock, vehicle">
@@ -249,6 +293,16 @@ async function renderMyQuotes(app) {
     await signOut();
     location.hash = '#/staff';
   });
+  const notifyEl = document.getElementById('mq-notify');
+  const { data: prefRows, error: prefErr } = await listNotifyPrefs();
+  if (prefErr) {
+    notifyEl.innerHTML = `<p class="form-msg err">${esc(errText(prefErr, 'Could not load notification settings.'))}</p>`;
+  } else {
+    const mine = (prefRows || []).find((row) => row.user_id === p.id) || { shop_stage: false, approval_request: false };
+    notifyEl.innerHTML = notifyBoxes(p.id, mine);
+    bindNotifyToggles(notifyEl);
+  }
+
   const { data, error } = await listMyQuotes();
   const list = document.getElementById('mq-list');
   if (error) {
@@ -421,6 +475,7 @@ export async function renderAdmin(app) {
     </div>
     <div class="card">
       <h2>Staff</h2>
+      <p class="hint">Shop stage emails go to Shop users when a vehicle enters CDJR Shop or CDJR Shop Approved. Admins are not included in those emails unless their Shop stage box is on. Approval request emails go to Approvers and Admins when a vehicle enters Pending Approval.</p>
       <div id="ad-staff"></div>
     </div>
     <div class="card">
@@ -428,10 +483,11 @@ export async function renderAdmin(app) {
       <div id="ad-quotes"></div>
     </div>`;
 
-  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }] = await Promise.all([
+  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }] = await Promise.all([
     adminListProfiles(),
     adminListQuotes(),
     adminListRoles(),
+    listNotifyPrefs(),
   ]);
   const pendingEl = document.getElementById('ad-pending');
   const staffEl = document.getElementById('ad-staff');
@@ -454,13 +510,15 @@ export async function renderAdmin(app) {
   const roleBoxes = (r) => {
     if (r.status !== 'approved') return '';
     const have = rolesForProfile(r, roleRows);
+    const pref = (prefRows || []).find((row) => row.user_id === r.id) || { shop_stage: have.includes('shop'), approval_request: have.includes('approver') || r.role === 'admin' };
     return `<fieldset class="roles" data-roles-for="${esc(r.id)}">
         <legend class="hint">Recon access (Admin includes Shop and Approver)</legend>
         ${ROLES.map((role) => `<label class="role-box"><input type="checkbox" data-role="${role.id}"${have.includes(role.id) ? ' checked' : ''}${role.id === 'admin' && r.id === myId ? ' disabled title="You cannot remove your own Admin role."' : ''}> ${role.label}</label>`).join('')}
         <span class="roles-msg hint" role="status"></span>
-      </fieldset>`;
+      </fieldset>
+      ${notifyBoxes(r.id, pref)}`;
   };
-  staffEl.innerHTML = (rErr ? `<p class="form-msg err">${esc(errText(rErr))}</p>` : '') + profiles.map((r) => `
+  staffEl.innerHTML = ((rErr || nErr) ? `<p class="form-msg err">${esc(errText(rErr || nErr))}</p>` : '') + profiles.map((r) => `
     <article class="qrow">
       <div><strong>${esc(r.full_name)}</strong><div class="meta">${esc(r.email)} · ${esc(r.role)} · ${esc(r.status)}</div>${roleBoxes(r)}</div>
       <div class="qactions">
@@ -486,6 +544,7 @@ export async function renderAdmin(app) {
       msg.textContent = 'Saved';
     }
   });
+  bindNotifyToggles(staffEl);
 
   if (qErr) quotesEl.innerHTML = `<p class="form-msg err">${esc(errText(qErr))}</p>`;
   else {

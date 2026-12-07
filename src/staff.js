@@ -208,3 +208,17 @@ export async function adminListRoles() {
 export async function adminSetRoles(userId, roleIds) {
   return supabase.rpc('admin_set_roles', { p_user: userId, p_roles: roleIds });
 }
+
+export async function listNotifyPrefs() {
+  return supabase.rpc('recon_get_notify_prefs');
+}
+
+// Admins may pass any user id. Everyone else can only update their own row;
+// the database enforces that.
+export async function setNotifyPrefs(userId, shopStage, approvalRequest) {
+  return supabase.rpc('recon_set_notify_prefs', {
+    p_user: userId,
+    p_shop: shopStage,
+    p_approval: approvalRequest,
+  });
+}
