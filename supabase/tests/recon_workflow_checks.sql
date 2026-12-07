@@ -1,5 +1,5 @@
 -- Phase 3 and 4 behavior checks: line items, saved items, requests, approvals, completion,
--- the Sales read path, Admin-implies-Shop-and-Approver, and the approver email queue.
+-- the Sales read path, Admin-implies-Shop-and-Approver, and stage-entry email queues.
 -- Runs in ONE DO block and always ends by raising an exception that carries the results,
 -- so everything it does is rolled back (including the queued emails). Safe to re-run.
 do $do$
@@ -9,6 +9,7 @@ declare
   ia uuid; ib uuid; ic uuid; ix uuid; iy uuid; iz uuid; iq uuid; isaved uuid;
   s text; n bigint; q0 bigint; q1 bigint; payload jsonb;
   a_by uuid; a_name text; a_at timestamptz; c_by uuid; c_at timestamptz; c_name text;
+  q_shop bigint; q_appr bigint; q_ok bigint;
   ra uuid; ra_name text; ra_at timestamptz; sv_parts numeric;
 begin
   execute $f$
@@ -40,6 +41,21 @@ begin
       reset role;
       return res;
     end $b$ $f$;
+  execute $f$
+    create function pg_temp.notify_count(p_stage text) returns bigint language sql as $b$
+      select count(*) from net.http_request_queue r
+       where r.url like '%notify-pending-approval'
+         and convert_from(r.body, 'utf8')::jsonb ->> 'stage' is not distinct from p_stage
+    $b$ $f$;
+  execute $f$
+    create function pg_temp.notify_last(p_stage text) returns jsonb language sql as $b$
+      select convert_from(r.body, 'utf8')::jsonb
+        from net.http_request_queue r
+       where r.url like '%notify-pending-approval'
+         and convert_from(r.body, 'utf8')::jsonb ->> 'stage' is not distinct from p_stage
+       order by r.id desc
+       limit 1
+    $b$ $f$;
   create temp table res (seq serial, label text, expect text, outcome text, pass boolean);
 
   select id into adm from public.profiles where role = 'admin' and status = 'approved' limit 1;
@@ -48,15 +64,20 @@ begin
     into ua, ub, uc, ud
     from public.profiles where role = 'staff' and status = 'approved';
   delete from public.user_roles where user_id in (ua, ub, uc, ud);
-  delete from public.user_roles where user_id = adm and role = 'sales';
+  delete from public.user_roles where user_id = adm and role in ('sales', 'shop');
   insert into public.user_roles (user_id, role) values (ua, 'shop'), (ub, 'approver'), (uc, 'sales');
 
-  select (array_agg(id order by stock))[1], (array_agg(id order by stock))[2],
-         (array_agg(id order by stock))[3], (array_agg(id order by stock))[4]
-    into w1, w2, w3, w4
-    from public.recon_vehicles where stage = 'New Arrival' and archived_at is null;
+  -- Use dedicated vehicles so this does not depend on how many live units
+  -- are still in New Arrival (or on Wholesale units that kept that stage).
+  w1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('WF-1', null, 2024, 'Ram', '1500', 'Tradesman')->>'id'$q$)::uuid;
+  w2 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('WF-2', null, 2023, 'Jeep', 'Grand Cherokee', 'Laredo')->>'id'$q$)::uuid;
+  w3 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('WF-3', null, 2022, 'Dodge', 'Charger', 'SXT')->>'id'$q$)::uuid;
+  w4 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('WF-4', null, 2021, 'Chrysler', 'Pacifica', 'Touring')->>'id'$q$)::uuid;
 
   select count(*) into q0 from net.http_request_queue where url like '%notify-pending-approval';
+  q_shop := pg_temp.notify_count('CDJR Shop');
+  q_appr := pg_temp.notify_count('Pending Approval');
+  q_ok := pg_temp.notify_count('CDJR Shop Approved');
 
   -- Admin implies Shop and Approver at the helper level (no user_roles rows for the admin)
   insert into res (label, expect, outcome) values
@@ -78,6 +99,22 @@ begin
     ('Negative cost is rejected', 'ERR', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,-5,1)', w1, 'Bad', 'required'))),
     ('Unknown kind is rejected', 'ERR', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,1,1)', w1, 'Bad', 'urgent'))),
     ('Cannot request approval with no lines', 'ERR 23514', pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', w1, 'Pending Approval')));
+  payload := pg_temp.notify_last('CDJR Shop');
+  insert into res (label, expect, outcome) values
+    ('Moving to CDJR Shop queues exactly one Shop email', '1', (pg_temp.notify_count('CDJR Shop') - q_shop)::text),
+    ('Shop email goes to the Shop user', 'true', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = ua)))::text),
+    ('Shop email does not go to the Approver', 'false', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = ub)))::text),
+    ('Shop email does not go to Sales', 'false', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = uc)))::text),
+    ('Shop email does not go to an Admin who has not opted in', 'false', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = adm)))::text),
+    ('Shop email names the vehicle, stage, mover, and vehicle link', 'true', (
+        (payload ->> 'stage') = 'CDJR Shop'
+        and (payload ->> 'stock') = (select stock from public.recon_vehicles where id = w1)
+        and (payload ->> 'moved_by') is not null
+        and (payload ->> 'vehicle_url') like '%/#/recon/vehicle/%'
+        and (payload ->> 'year') is not null
+        and (payload ->> 'make') is not null
+        and (payload ->> 'model') is not null
+      )::text);
 
   ia := pg_temp.val('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,285.10,200)->>''id''', w1, 'Front brake pads and rotors', 'required'))::uuid;
   ib := pg_temp.val('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,720,200)->>''id''', w1, 'Four all-season tires', 'recommended'))::uuid;
@@ -119,8 +156,7 @@ begin
   insert into res (label, expect, outcome) values ('Admin deletes a saved item', '0', n::text);
 
   -- Request approval + approver email ----------------------------------------------------
-  select count(*) into q1 from net.http_request_queue where url like '%notify-pending-approval';
-  insert into res (label, expect, outcome) values ('Starting shop work sends no approver email', '0', (q1 - q0)::text);
+  insert into res (label, expect, outcome) values ('Starting shop work sends no approver email', '0', (pg_temp.notify_count('Pending Approval') - q_appr)::text);
   insert into res (label, expect, outcome) values
     ('Sales cannot request approval', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_move_stage(%L,%L)', w1, 'Pending Approval'))),
     ('Shop requests approval', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', w1, 'Pending Approval')));
@@ -128,15 +164,15 @@ begin
   insert into res (label, expect, outcome) values
     ('Request stamps the requester from auth.uid()', 'true', (ra = ua)::text),
     ('Request time is stamped by the server', 'true', (ra_at = now())::text);
-  select count(*) into q1 from net.http_request_queue where url like '%notify-pending-approval';
-  insert into res (label, expect, outcome) values ('Requesting approval queues exactly one approver email', '1', (q1 - q0)::text);
-  select convert_from(r.body, 'utf8')::jsonb into payload from net.http_request_queue r where url like '%notify-pending-approval' order by id desc limit 1;
+  payload := pg_temp.notify_last('Pending Approval');
   insert into res (label, expect, outcome) values
+    ('Requesting approval queues exactly one approver email', '1', (pg_temp.notify_count('Pending Approval') - q_appr)::text),
     ('Email goes to the Approver', 'true', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = ub)))::text),
     ('Email goes to the Admin', 'true', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = adm)))::text),
     ('Email does not go to the Shop user', 'false', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = ua)))::text),
     ('Email does not go to Sales', 'false', (payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = uc)))::text),
-    ('Email names the requester and the line count', 'true', ((payload ->> 'requested_by') is not null and (payload ->> 'line_count') = '2')::text);
+    ('Email names the requester and the line count', 'true', ((payload ->> 'requested_by') is not null and (payload ->> 'line_count') = '2')::text),
+    ('Approval email includes the stage and a vehicle link', 'true', ((payload ->> 'stage') = 'Pending Approval' and (payload ->> 'vehicle_url') like '%/#/recon/vehicle/%')::text);
 
   -- Locked once pending -----------------------------------------------------------------
   insert into res (label, expect, outcome) values
@@ -230,8 +266,8 @@ begin
   perform pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', w3, 'Pending Approval'));
   insert into res (label, expect, outcome) values
     ('Old declined lines do not unlock Wholesale for the new request', 'ERR 23514', pg_temp.try('authenticated', ub, format('select public.recon_mark_wholesale(%L)', w3)));
-  select count(*) into n from net.http_request_queue where url like '%notify-pending-approval';
-  insert into res (label, expect, outcome) values ('Each request to Pending Approval queues one email (4 requests)', '4', (n - q0)::text);
+  insert into res (label, expect, outcome) values
+    ('Each request to Pending Approval queues one email (4 requests)', '4', (pg_temp.notify_count('Pending Approval') - q_appr)::text);
 
 
   -- Admin override (w4 stays in New Arrival until now) ---------------------------------
@@ -244,10 +280,40 @@ begin
   select count(*) into n from private.recon_stage_stays()
    where vehicle_id = w4 and stage in ('CDJR Shop', 'Pending Approval');
   insert into res (label, expect, outcome) values ('Skipped Shop and Pending have no stays', '0', n::text);
+  payload := pg_temp.notify_last('CDJR Shop Approved');
+  insert into res (label, expect, outcome) values
+    ('An admin override into CDJR Shop Approved queues a Shop email', 'true', (
+        (payload ->> 'stage') = 'CDJR Shop Approved'
+        and (payload ->> 'stock') = (select stock from public.recon_vehicles where id = w4)
+        and payload -> 'emails' @> to_jsonb((select lower(email) from public.profiles where id = ua))
+      )::text);
+
+  -- Notification preferences (defaults and opt-outs). Checked via recipient
+  -- functions so later list changes do not send a live email.
+  insert into res (label, expect, outcome) values
+    ('Default Shop recipients include the Shop user', 'true', (private.recon_shop_emails() @> array[(select lower(email) from public.profiles where id = ua)])::text),
+    ('Default Shop recipients exclude an Admin without the Shop toggle', 'false', (private.recon_shop_emails() @> array[(select lower(email) from public.profiles where id = adm)])::text),
+    ('Default approval recipients include the Approver and Admin', 'true', (private.recon_approver_emails() @> array[(select lower(email) from public.profiles where id = ub), (select lower(email) from public.profiles where id = adm)])::text),
+    ('Shop can save their own notification preferences', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_set_notify_prefs(%L, false, true)', ua))),
+    ('Shop cannot change another user''s notification preferences', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_set_notify_prefs(%L, true, true)', ub))),
+    ('Sales cannot change another user''s notification preferences', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_set_notify_prefs(%L, true, true)', ua))),
+    ('Anonymous cannot change notification preferences', 'ERR 42501', pg_temp.try('anon', null, format('select public.recon_set_notify_prefs(%L, true, true)', ua)));
+  insert into res (label, expect, outcome) values
+    ('An opted-out Shop user is left out of Shop emails', 'false', (private.recon_shop_emails() @> array[(select lower(email) from public.profiles where id = ua)])::text),
+    ('Admin can opt a user into Shop emails and out of approval emails', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_set_notify_prefs(%L, true, false)', adm)));
+  insert into res (label, expect, outcome) values
+    ('An Admin who opts into Shop emails is included', 'true', (private.recon_shop_emails() @> array[(select lower(email) from public.profiles where id = adm)])::text);
+  perform pg_temp.try('authenticated', adm, format('select public.recon_set_notify_prefs(%L, true, false)', ub));
+  insert into res (label, expect, outcome) values
+    ('An opted-out Approver is left out of approval emails', 'false', (private.recon_approver_emails() @> array[(select lower(email) from public.profiles where id = ub)])::text),
+    ('Opting the Admin out of approval emails leaves them out', 'false', (private.recon_approver_emails() @> array[(select lower(email) from public.profiles where id = adm)])::text),
+    ('Shop reads only their own notification preferences', '1', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_get_notify_prefs()')),
+    ('Admin reads every approved user''s notification preferences', 'true', (pg_temp.val('authenticated', adm, 'select count(*) from public.recon_get_notify_prefs()')::int >= 4)::text);
 
   -- A broken email setup can never block a stage move (the trigger swallows errors) ---------------------------------
   insert into res (label, expect, outcome) values
-    ('Clients cannot call the approver email functions', 'ERR 42501', pg_temp.try('authenticated', ua, 'select private.recon_approver_emails()'));
+    ('Clients cannot call the approver email functions', 'ERR 42501', pg_temp.try('authenticated', ua, 'select private.recon_approver_emails()')),
+    ('Clients cannot call the Shop email function', 'ERR 42501', pg_temp.try('authenticated', ua, 'select private.recon_shop_emails()'));
 
   update res set pass = case
     when expect = 'ERR' then outcome like 'ERR%'

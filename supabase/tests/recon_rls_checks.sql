@@ -6,7 +6,7 @@
 do $do$
 declare
   adm uuid; ua uuid; ub uuid; uc uuid; ud uuid;
-  v1 uuid; v2 uuid; v3 uuid; v4 uuid; v5 uuid;
+  v1 uuid; v2 uuid; v3 uuid; v4 uuid; v5 uuid; isaved uuid;
   r2 uuid; r3 uuid; i1 uuid; i2 uuid; i3 uuid; i4 uuid;
   s text; n bigint; a_by uuid; a_at timestamptz; sync jsonb; roles_after text[]; prole text;
 begin
@@ -51,10 +51,10 @@ begin
   delete from public.user_roles where user_id = adm and role = 'sales';
   insert into public.user_roles (user_id, role) values (ua, 'shop'), (ub, 'approver'), (uc, 'sales');
 
-  select (array_agg(id order by stock))[1], (array_agg(id order by stock))[2],
-         (array_agg(id order by stock))[3], (array_agg(id order by stock))[4]
-    into v1, v2, v3, v4
-    from public.recon_vehicles where stage = 'New Arrival' and archived_at is null;
+  v1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('RLS-1', null, 2024, 'Ram', '1500', 'Tradesman')->>'id'$q$)::uuid;
+  v2 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('RLS-2', null, 2023, 'Jeep', 'Wrangler', 'Sport')->>'id'$q$)::uuid;
+  v3 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('RLS-3', null, 2022, 'Dodge', 'Durango', 'SXT')->>'id'$q$)::uuid;
+  v4 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('RLS-4', null, 2021, 'Chrysler', '300', 'Touring')->>'id'$q$)::uuid;
 
   -- v2: Pending Approval with two pending lines. v3: Pending Approval with every line declined.
   update public.recon_vehicles set stage = 'CDJR Shop' where id in (v2, v3);
@@ -72,11 +72,11 @@ begin
 
   -- Reads ------------------------------------------------------------------
   insert into res (label, expect, outcome) values
-    ('Sales can read the board', '42', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_vehicles')),
+    ('Sales can read the board', 'true', (pg_temp.val('authenticated', uc, format('select count(*) from public.recon_vehicles where id in (%L,%L,%L,%L)', v1, v2, v3, v4)) = '4')::text),
     ('User with no recon role sees no vehicles', '0', pg_temp.val('authenticated', ud, 'select count(*) from public.recon_vehicles')),
     ('Anonymous sees no vehicles', 'ERR', pg_temp.val('anon', null, 'select count(*) from public.recon_vehicles')),
     ('Sales cannot read line items or costs', '0', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_work_items')),
-    ('Shop can read line items', '4', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_work_items'));
+    ('Shop can read the test line items', '4', pg_temp.val('authenticated', ua, format('select count(*) from public.recon_work_items where vehicle_id in (%L,%L)', v2, v3)));
 
   -- Sales is read-only ----------------------------------------------------------
   insert into res (label, expect, outcome) values
@@ -177,14 +177,16 @@ begin
   -- Saved items: Shop and Admin create, only Admin deletes ------------------------------
   insert into res (label, expect, outcome) values
     ('Sales cannot create a saved item', 'ERR 42501', pg_temp.try('authenticated', uc, 'insert into public.recon_saved_items (description) values (''Nope'')')),
-    ('Shop can create a saved item', 'ok', pg_temp.try('authenticated', ua, 'insert into public.recon_saved_items (description, kind, parts_cost, labor_cost, created_by) values (''Cabin filter'', ''recommended'', 28, 25, ''00000000-0000-0000-0000-000000000000'')')),
-    ('Shop delete does nothing', 'ok', pg_temp.try('authenticated', ua, 'delete from public.recon_saved_items'));
-  select count(*) into n from public.recon_saved_items;
+    ('Shop can create a saved item', 'ok', pg_temp.try('authenticated', ua, 'insert into public.recon_saved_items (description, kind, parts_cost, labor_cost, created_by) values (''Cabin filter'', ''recommended'', 28, 25, ''00000000-0000-0000-0000-000000000000'')'));
+  isaved := (select id from public.recon_saved_items where description = 'Cabin filter' and created_by = ua order by created_at desc limit 1);
+  insert into res (label, expect, outcome) values
+    ('Shop delete does nothing', 'ok', pg_temp.try('authenticated', ua, format('delete from public.recon_saved_items where id = %L', isaved)));
+  select count(*) into n from public.recon_saved_items where id = isaved;
   insert into res (label, expect, outcome) values ('Saved item survives a Shop delete', '1', n::text);
-  select (created_by = ua)::text into s from public.recon_saved_items limit 1;
+  select (created_by = ua)::text into s from public.recon_saved_items where id = isaved;
   insert into res (label, expect, outcome) values ('Saved item creator is stamped by the server (client value ignored)', 'true', s);
-  insert into res (label, expect, outcome) values ('Admin can delete a saved item', 'ok', pg_temp.try('authenticated', adm, 'delete from public.recon_saved_items'));
-  select count(*) into n from public.recon_saved_items;
+  insert into res (label, expect, outcome) values ('Admin can delete a saved item', 'ok', pg_temp.try('authenticated', adm, format('delete from public.recon_saved_items where id = %L', isaved)));
+  select count(*) into n from public.recon_saved_items where id = isaved;
   insert into res (label, expect, outcome) values ('Saved item is gone after an Admin delete', '0', n::text);
 
   -- Roles ---------------------------------------------------------------------

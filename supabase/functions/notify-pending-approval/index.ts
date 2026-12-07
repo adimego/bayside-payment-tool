@@ -1,5 +1,6 @@
-// Emails every Approver and Admin when a vehicle goes to Pending Approval.
-// Invoked by a database trigger over pg_net (private.notify_pending_approval).
+// Emails Shop users when a vehicle enters CDJR Shop or CDJR Shop Approved,
+// and Approvers plus Admins when a vehicle enters Pending Approval.
+// Invoked by a database trigger over pg_net (private.notify_recon_stage).
 // Auth is the same shared secret header as notify-pending-staff (x-notify-secret),
 // not a user JWT. Recipients are chosen by the database and go in Bcc.
 
@@ -9,7 +10,8 @@ const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "baysidekg@gmail.com";
 const GMAIL_APP_PASSWORD = (Deno.env.get("GMAIL_APP_PASSWORD") ?? "").replaceAll(" ", "");
 const HOOK_SECRET = Deno.env.get("NOTIFY_PENDING_STAFF_SECRET") ?? "";
 const FROM_NAME = "Bayside Pricing Tool";
-const QUEUE_URL = "https://adimego.github.io/bayside-payment-tool/#/recon/approvals";
+const SITE_URL = "https://adimego.github.io/bayside-payment-tool";
+const QUEUE_URL = `${SITE_URL}/#/recon/approvals`;
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
 
 function timingSafeEqual(a: string, b: string): boolean {
@@ -58,6 +60,30 @@ function json(status: number, body: Record<string, unknown>): Response {
   });
 }
 
+function vehicleTitle(body: {
+  title?: string;
+  year?: unknown;
+  make?: string;
+  model?: string;
+  stock?: string;
+}): string {
+  const fromParts = [body.year, body.make, body.model]
+    .map((part) => (part == null || part === "" ? "" : String(part).trim()))
+    .filter(Boolean)
+    .join(" ");
+  const title = (body.title || "").trim() || fromParts;
+  const stock = (body.stock || "").trim();
+  return title || (stock ? `Stock ${stock}` : "a vehicle");
+}
+
+function vehicleUrl(body: { vehicle_url?: string; stock?: string }): string {
+  const given = (body.vehicle_url || "").trim();
+  if (given.startsWith("https://adimego.github.io/bayside-payment-tool/")) return given;
+  const stock = (body.stock || "").trim();
+  if (!stock) return `${SITE_URL}/#/recon`;
+  return `${SITE_URL}/#/recon/vehicle/${encodeURIComponent(stock)}`;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204 });
   if (req.method !== "POST") return json(405, { error: "method not allowed" });
@@ -77,8 +103,15 @@ Deno.serve(async (req) => {
   let body: {
     stock?: string;
     title?: string;
+    year?: unknown;
+    make?: string;
+    model?: string;
+    stage?: string;
+    moved_by?: string;
+    moved_at?: string;
     requested_by?: string;
     requested_at?: string;
+    vehicle_url?: string;
     line_count?: number;
     total?: number;
     emails?: unknown;
@@ -95,35 +128,55 @@ Deno.serve(async (req) => {
   if (recipients.length === 0) return json(400, { error: "no valid recipients" });
 
   const stock = (body.stock || "").trim() || "unknown";
-  const title = (body.title || "").trim() || `Stock ${stock}`;
-  const by = (body.requested_by || "").trim() || "Someone in the shop";
-  const when = formatEastern(body.requested_at);
+  const title = vehicleTitle(body);
+  const stage = (body.stage || "Pending Approval").trim() || "Pending Approval";
+  const by = (body.moved_by || body.requested_by || "").trim() || "Someone on the recon team";
+  const when = formatEastern(body.moved_at || body.requested_at);
+  const link = vehicleUrl(body);
+  const isApproval = stage === "Pending Approval";
   const lines = Math.max(0, Number(body.line_count) || 0);
   const lineWord = lines === 1 ? "line" : "lines";
-  const subject = `Approval needed: ${title} (stock ${stock})`;
+  const subject = isApproval
+    ? `Approval needed: ${title} (stock ${stock})`
+    : `${title} entered ${stage} (stock ${stock})`;
 
-  const text = [
-    `${by} asked for approval on ${title}.`,
-    "",
+  const details = [
     `Vehicle: ${title}`,
     `Stock: ${stock}`,
-    `Work requested: ${lines} ${lineWord}, ${money(body.total)} total`,
-    `Requested: ${when}`,
+    `Stage: ${stage}`,
+    `Moved by: ${by}`,
+    `When: ${when}`,
+  ];
+  if (isApproval) details.splice(3, 0, `Work requested: ${lines} ${lineWord}, ${money(body.total)} total`);
+
+  const text = [
+    isApproval
+      ? `${by} asked for approval on ${title}.`
+      : `${by} moved ${title} to ${stage}.`,
     "",
-    "Approve or decline each line here:",
-    QUEUE_URL,
+    ...details,
+    "",
+    isApproval ? "Open the vehicle or the approval queue:" : "Open the vehicle page:",
+    link,
+    ...(isApproval ? [QUEUE_URL] : []),
   ].join("\n");
 
   const html = `<!DOCTYPE html>
 <html>
   <body style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; line-height: 1.5;">
-    <p>${escapeHtml(by)} asked for approval on <strong>${escapeHtml(title)}</strong>.</p>
+    <p>${escapeHtml(isApproval
+      ? `${by} asked for approval on ${title}.`
+      : `${by} moved ${title} to ${stage}.`)}</p>
     <p>
+      <strong>Vehicle:</strong> ${escapeHtml(title)}<br>
       <strong>Stock:</strong> ${escapeHtml(stock)}<br>
-      <strong>Work requested:</strong> ${lines} ${lineWord}, ${escapeHtml(money(body.total))} total<br>
-      <strong>Requested:</strong> ${escapeHtml(when)}
+      <strong>Stage:</strong> ${escapeHtml(stage)}<br>
+      ${isApproval ? `<strong>Work requested:</strong> ${lines} ${lineWord}, ${escapeHtml(money(body.total))} total<br>` : ""}
+      <strong>Moved by:</strong> ${escapeHtml(by)}<br>
+      <strong>When:</strong> ${escapeHtml(when)}
     </p>
-    <p><a href="${QUEUE_URL}">Open the approval queue to approve or decline each line</a></p>
+    <p><a href="${escapeHtml(link)}">Open the vehicle page</a></p>
+    ${isApproval ? `<p><a href="${QUEUE_URL}">Open the approval queue to approve or decline each line</a></p>` : ""}
   </body>
 </html>`;
 
@@ -156,6 +209,6 @@ Deno.serve(async (req) => {
     }
   }
 
-  console.log(`pending-approval alert sent to ${recipients.length} recipient(s)`);
-  return json(200, { ok: true, sent: recipients.length });
+  console.log(`recon-stage alert (${stage}) sent to ${recipients.length} recipient(s)`);
+  return json(200, { ok: true, sent: recipients.length, stage });
 });
