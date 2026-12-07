@@ -4,7 +4,7 @@ import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
-  queueSummary, buildTimeline, formatStamp, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
+  queueSummary, buildTimeline, formatStamp, overrideTargets, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
 
 const v = (stock, stage, entered, extra = {}) => ({
@@ -184,6 +184,20 @@ test('timeline wording', () => {
   assert.equal(describeEvent({ event_type: 'arrival', actor_name: 'Jo' }), 'Jo added this vehicle');
   assert.equal(describeEvent({ event_type: 'move', actor_name: 'Jo', to_stage: 'CDJR Shop' }), 'Jo moved this unit to CDJR Shop');
   assert.equal(describeEvent({ event_type: 'wholesale', actor_name: 'Mo' }), 'Mo marked this unit Wholesale');
+  assert.equal(describeEvent({ event_type: 'move', is_override: true, actor_name: 'Adam Lyons', to_stage: 'Frontline Ready' }),
+    'Adam Lyons moved this unit to Frontline Ready (Admin move)');
+  assert.equal(describeEvent({ event_type: 'wholesale', is_override: true, actor_name: 'Adam Lyons' }),
+    'Adam Lyons marked this unit Wholesale (Admin move)');
+});
+
+test('admin override targets disable the current stage, or Wholesale when already exited', () => {
+  const active = overrideTargets({ stage: 'CDJR Shop', isWholesale: false });
+  assert.deepEqual(active.map((t) => t.value), ['New Arrival', 'CDJR Shop', 'Pending Approval', 'CDJR Shop Approved', 'Frontline Ready', 'Wholesale']);
+  assert.equal(active.find((t) => t.value === 'CDJR Shop').disabled, true);
+  assert.equal(active.find((t) => t.value === 'Frontline Ready').disabled, false);
+  assert.equal(active.find((t) => t.value === 'Wholesale').disabled, false);
+  const exited = overrideTargets({ stage: 'Pending Approval', isWholesale: true });
+  assert.equal(exited.every((t) => t.value === 'Wholesale' ? t.disabled : !t.disabled), true);
 });
 
 test('timestamps show in Eastern time', () => {

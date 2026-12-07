@@ -6,14 +6,14 @@ import {
   listReconVehicles, listPendingItems, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
   listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
   markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
-  getReconMetrics,
+  getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
   STAGES, ROLES, stageCounts, boardVehicles, pendingCountMap, timeInStage, vehicleTitle, stageIndex,
   moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
   itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
-  formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
+  formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
 } from './recon-core.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -103,7 +103,10 @@ async function renderBoard(app, getInventory) {
       </form>
     </details>` : ''}`;
 
-  const { data, error } = await listReconVehicles();
+  const [{ data, error }, wholesaleRes] = await Promise.all([
+    listReconVehicles(),
+    isAdmin() ? listWholesaleVehicles() : Promise.resolve({ data: [] }),
+  ]);
   const summary = document.getElementById('rc-summary');
   if (error) {
     summary.className = 'form-msg err';
@@ -111,6 +114,7 @@ async function renderBoard(app, getInventory) {
     return;
   }
   const vehicles = data || [];
+  const wholesale = wholesaleRes.data || [];
   let pending = new Map();
   if (showItems) {
     const res = await listPendingItems();
@@ -133,8 +137,22 @@ async function renderBoard(app, getInventory) {
     const now = Date.now();
     const rows = boardVehicles(vehicles, { stage, text });
     const searching = text.trim() !== '';
+    const wholesaleHtml = (isAdmin() && wholesale.length && !searching)
+      ? `<div class="card" id="rc-wholesale">
+          <h2>Wholesale</h2>
+          <p class="hint">${wholesale.length} ${wholesale.length === 1 ? 'unit' : 'units'} left the recon process. Open one to move it back.</p>
+          <div class="rboard">${wholesale.map((v) => `
+            <a class="rcard" href="#/recon/vehicle/${encodeURIComponent(v.stock)}">
+              ${photoFor(v, invMap)}
+              <div>
+                <div class="title">${esc(vehicleTitle(v))}</div>
+                <div class="meta"><span class="badge declined">Wholesale</span> Stock ${esc(v.stock)}</div>
+              </div>
+            </a>`).join('')}</div>
+        </div>`
+      : '';
     if (!rows.length) {
-      listEl.innerHTML = `<div class="card"><p class="hint">${searching ? 'No vehicles match that search.' : `Nothing in ${esc(stage)} right now.`}</p></div>`;
+      listEl.innerHTML = `<div class="card"><p class="hint">${searching ? 'No vehicles match that search.' : `Nothing in ${esc(stage)} right now.`}</p></div>` + wholesaleHtml;
       return;
     }
     listEl.innerHTML = `<div class="rboard">${rows.map((v) => {
@@ -148,7 +166,7 @@ async function renderBoard(app, getInventory) {
           <div class="nums"><span class="age">${esc(timeInStage(v, now))} in stage</span>${pend}</div>
         </div>
       </a>`;
-    }).join('')}</div>`;
+    }).join('')}</div>` + wholesaleHtml;
   }
 
   stagesEl.addEventListener('click', (e) => {
@@ -277,8 +295,9 @@ async function renderVehicle(app, stock, getInventory) {
     const cur = stageIndex(v.stage);
     const counts = itemCounts(state.items);
     const approvedOpen = counts.approved;
+    const isWholesale = v.exit_outcome === 'wholesale';
     const act = moveAction({ stage: v.stage, canShop: canShop(), pendingCount: counts.pending, approvedOpen });
-    const inShop = v.stage === 'CDJR Shop';
+    const inShop = !isWholesale && v.stage === 'CDJR Shop';
 
     const entered = new Map();
     for (const e of [...state.events].reverse()) if (e.to_stage && !entered.has(e.to_stage)) entered.set(e.to_stage, e.created_at);
@@ -317,7 +336,7 @@ async function renderVehicle(app, stock, getInventory) {
         ${requestBtn}
       </div>`;
 
-    const showNext = !inShop;
+    const showNext = !inShop && !isWholesale;
     const nextCard = showNext ? `
       <div class="card">
         <h2>Next step</h2>
@@ -336,7 +355,9 @@ async function renderVehicle(app, stock, getInventory) {
             <div>
               <h1 class="rc-title">${esc(vehicleTitle(v))}</h1>
               <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
-              <p class="hint">${esc(v.stage)} for ${esc(timeInStage(v, now))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}</p>
+              <p class="hint">${isWholesale
+                ? `<span class="badge declined">Wholesale</span> Left the recon process${v.exited_at ? ` · ${esc(formatEastern(v.exited_at))}` : ''}`
+                : `${esc(v.stage)} for ${esc(timeInStage(v, now))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}`}</p>
               <p><a class="btn small" href="#/recon/vehicle/${encodeURIComponent(v.stock)}/sheet">Print work sheet</a></p>
             </div>
           </div>
@@ -344,6 +365,21 @@ async function renderVehicle(app, stock, getInventory) {
         </div>
         ${nextCard}
         ${itemsCard}
+        ${isAdmin() ? `
+        <div class="card">
+          <h2>Move to…</h2>
+          <p class="hint">As an admin you can move this vehicle to any stage, or to Wholesale. The move is recorded in the history as an Admin move.</p>
+          <form data-form="override" class="rc-form">
+            <label>Stage
+              <select name="to" required>
+                ${overrideTargets({ stage: v.stage, isWholesale }).map((opt) =>
+                  `<option value="${esc(opt.value)}"${opt.disabled ? ' disabled' : ''}>${esc(opt.label)}</option>`).join('')}
+              </select>
+            </label>
+            <label>Reason (optional)<input name="reason" maxlength="300" autocomplete="off"></label>
+            <button class="btn" type="submit">Move vehicle</button>
+          </form>
+        </div>` : ''}
         <div class="card">
           <h2>Timeline</h2>
           ${timeline.length ? `<ul class="timeline">${timeline.map((e) => `
@@ -405,6 +441,17 @@ async function renderVehicle(app, stock, getInventory) {
     e.preventDefault();
     state.msg = '';
     state.err = '';
+    if (form.dataset.form === 'override') {
+      const to = form.to.value;
+      const reason = (form.reason.value || '').trim();
+      if (!to) return;
+      if (!confirm(`Move this vehicle to ${to}? This is an admin override and will be recorded in the history.`)) return;
+      const { error } = await adminMoveVehicle(state.v.id, to, reason);
+      if (error) return fail(error, 'Could not move this vehicle.');
+      if (to !== 'Wholesale') sessionStorage.setItem(STAGE_KEY, to);
+      state.msg = to === 'Wholesale' ? 'Marked Wholesale.' : `Moved to ${to}.`;
+      return load();
+    }
     const parsed = formValues(form);
     if (!parsed.ok) { state.err = parsed.error; draw(); return; }
     if (form.dataset.form === 'add') {

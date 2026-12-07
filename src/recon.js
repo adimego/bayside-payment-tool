@@ -3,7 +3,7 @@
 // stamps who and when on the server. Nothing here can skip a rule.
 import { supabase } from './staff.js';
 
-const VEHICLE_COLS = 'id, stock, vin, year, make, model, trim_level, stage, stage_entered_at, source, archived_at, exit_outcome, created_at';
+const VEHICLE_COLS = 'id, stock, vin, year, make, model, trim_level, stage, stage_entered_at, source, archived_at, exit_outcome, exited_at, created_at';
 
 export async function listReconVehicles() {
   return supabase
@@ -27,7 +27,7 @@ export async function getReconVehicle(stock) {
 export async function listVehicleEvents(vehicleId) {
   return supabase
     .from('recon_stage_events')
-    .select('id, event_type, from_stage, to_stage, actor_name, note, created_at')
+    .select('id, event_type, from_stage, to_stage, actor_name, note, created_at, is_override')
     .eq('vehicle_id', vehicleId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false });
@@ -159,5 +159,20 @@ export async function listApprovalQueue() {
 
 export async function getReconMetrics(days = 30) {
   return supabase.rpc('recon_metrics', { p_days: days });
+}
+
+export async function adminMoveVehicle(vehicleId, to, reason) {
+  return supabase.rpc('recon_admin_move', { p_vehicle: vehicleId, p_to: to, p_reason: reason || null });
+}
+
+// Admin only, used to find Wholesale units so they can be brought back.
+export async function listWholesaleVehicles() {
+  return supabase
+    .from('recon_vehicles')
+    .select(VEHICLE_COLS)
+    .eq('exit_outcome', 'wholesale')
+    .is('archived_at', null)
+    .order('exited_at', { ascending: true })
+    .limit(500);
 }
 

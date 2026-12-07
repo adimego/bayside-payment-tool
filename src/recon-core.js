@@ -207,6 +207,11 @@ export function queueSummary(queue) {
 
 export function describeEvent(e) {
   const who = e.actor_name || '';
+  if (e.is_override) {
+    if (e.event_type === 'wholesale') return `${who || 'An admin'} marked this unit Wholesale (Admin move)`;
+    if (e.to_stage) return `${who || 'An admin'} moved this unit to ${e.to_stage} (Admin move)`;
+    return `${who || 'An admin'} made an admin move`;
+  }
   switch (e.event_type) {
     case 'arrival':
       return who ? `${who} added this vehicle` : 'Arrived from the vAuto report';
@@ -223,6 +228,12 @@ export function describeEvent(e) {
     default:
       return e.event_type;
   }
+}
+
+/** Destinations for the admin Move to… control. The current stage is disabled unless the unit is Wholesale. */
+export function overrideTargets({ stage, isWholesale }) {
+  const stages = STAGES.map((s) => ({ value: s, label: s, disabled: !isWholesale && s === stage }));
+  return [...stages, { value: 'Wholesale', label: 'Wholesale', disabled: Boolean(isWholesale) }];
 }
 
 /** "Dec 4, 2026, 7:41 AM EST" in the dealership's time zone. */
