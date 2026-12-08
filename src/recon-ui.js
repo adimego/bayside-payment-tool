@@ -9,6 +9,7 @@ import {
   getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
   listArchivedVehicles, listVehicleQuotes, restoreReconVehicle,
   listItemNotes, addItemNote, getMetricsStart, setMetricsStart,
+  decideAllItems, completeAllItems,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
@@ -16,7 +17,7 @@ import {
   moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
   itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
   formatDays, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
-  isArchived, archiveReason, archiveLeftAt, archiveVehicles, metricsAveragesLabel,
+  isArchived, archiveReason, archiveLeftAt, archiveVehicles, metricsAveragesLabel, maskCosts,
 } from './recon-core.js';
 import { sharedQuoteUrl, customerFirstName } from './share.js';
 
@@ -41,7 +42,6 @@ function noteThread(notes, itemId, canAdd) {
         <div>${esc(n.body)}</div></li>`).join('')}</ul>` : '';
   const form = canAdd ? `<form class="note-form" data-note-item="${esc(itemId)}">
       <input name="body" maxlength="1000" placeholder="Add a note" aria-label="Add a note" autocomplete="off">
-      <label class="role-box"><input type="checkbox" name="cost"> Mentions costs (hide from Sales)</label>
       <button class="btn small" type="submit">Add note</button>
     </form>` : '';
   if (!thread && !form) return '';
@@ -442,6 +442,16 @@ async function renderVehicle(app, stock, getInventory) {
             </form>
           </details>` : ''}
         ${state.items.length ? state.items.map((it) => itemRow(it, v.stage)).join('') : '<p class="hint">No work items yet.</p>'}
+        ${!archived && !isWholesale && v.stage === 'Pending Approval' && canApprove() && state.items.some((it) => it.status === 'pending') ? `
+          <div class="bulk-actions">
+            <button class="btn primary" type="button" data-act="approve-all">Approve all</button>
+            <button class="btn danger" type="button" data-act="decline-all">Decline all</button>
+            <input class="line-note" id="rc-decline-all-note" maxlength="300" placeholder="Note for decline all (optional)" aria-label="Note for decline all" autocomplete="off">
+          </div>` : ''}
+        ${!archived && !isWholesale && v.stage === 'CDJR Shop Approved' && canShop() && state.items.some((it) => it.status === 'approved') ? `
+          <div class="bulk-actions">
+            <button class="btn primary" type="button" data-act="complete-all">Mark all completed</button>
+          </div>` : ''}
         ${requestBtn}
       </div>`;
 
@@ -553,6 +563,24 @@ async function renderVehicle(app, stock, getInventory) {
     if (act === 'edit') { state.editingId = id; draw(); return; }
     if (act === 'cancel-edit') { state.editingId = null; draw(); return; }
     btn.disabled = true;
+    if (act === 'approve-all' || act === 'decline-all') {
+      const declining = act === 'decline-all';
+      const note = declining ? (document.getElementById('rc-decline-all-note')?.value.trim() || null) : null;
+      const n = state.items.filter((it) => it.status === 'pending').length;
+      if (!confirm(`${declining ? 'Decline' : 'Approve'} all ${n} undecided ${n === 1 ? 'line' : 'lines'}?`)) { btn.disabled = false; return; }
+      const { error } = await decideAllItems(state.v.id, declining ? 'declined' : 'approved', note);
+      if (error) return fail(error, 'Could not decide the lines.');
+      state.msg = declining ? 'All undecided lines declined.' : 'All undecided lines approved.';
+      return load();
+    }
+    if (act === 'complete-all') {
+      const n = state.items.filter((it) => it.status === 'approved').length;
+      if (!confirm(`Mark all ${n} approved ${n === 1 ? 'line' : 'lines'} completed?`)) { btn.disabled = false; return; }
+      const { error } = await completeAllItems(state.v.id);
+      if (error) return fail(error, 'Could not complete the lines.');
+      state.msg = 'All approved lines marked completed.';
+      return load();
+    }
     if (act === 'restore') {
       if (!confirm('Restore this vehicle to the recon board? History, work, and quotes stay with it.')) { btn.disabled = false; return; }
       const { error } = await restoreReconVehicle(state.v.id);
@@ -847,6 +875,12 @@ async function renderApprovals(app, getInventory) {
             </div>
             ${q.items.map(lineHtml).join('')}
             ${m ? `<p class="form-msg err" role="status">${esc(m)}</p>` : ''}
+            ${q.items.some((it) => it.status === 'pending') ? `
+            <div class="bulk-actions">
+              <button class="btn primary" type="button" data-act="approve-all">Approve all</button>
+              <button class="btn danger" type="button" data-act="decline-all">Decline all</button>
+              <input class="line-note" data-decline-all-note maxlength="300" placeholder="Note for decline all (optional)" aria-label="Note for decline all" autocomplete="off">
+            </div>` : ''}
             <div class="wholesale">
               <input class="line-note" data-wholesale-reason="${esc(q.vehicle.id)}" maxlength="300" placeholder="Reason (required unless every line is declined)" aria-label="Wholesale reason">
               <button class="btn danger" type="button" data-act="wholesale" data-vehicle="${esc(q.vehicle.id)}">Move to Wholesale</button>
@@ -883,7 +917,12 @@ async function renderApprovals(app, getInventory) {
     btn.disabled = true;
     const act = btn.dataset.act;
     let error = null;
-    if (act === 'approved' || act === 'declined') {
+    if (act === 'approve-all' || act === 'decline-all') {
+      const declining = act === 'decline-all';
+      const note = declining ? (card.querySelector('[data-decline-all-note]')?.value.trim() || null) : null;
+      if (!confirm(`${declining ? 'Decline' : 'Approve'} all undecided lines on this vehicle?`)) { btn.disabled = false; return; }
+      ({ error } = await decideAllItems(vehicleId, declining ? 'declined' : 'approved', note));
+    } else if (act === 'approved' || act === 'declined') {
       const note = card.querySelector(`[data-note-for="${btn.dataset.id}"]`)?.value.trim() || null;
       ({ error } = await decideWorkItem(btn.dataset.id, act, note));
     } else if (act === 'wholesale') {
@@ -1000,7 +1039,7 @@ async function renderWorksheet(app, stock) {
         <tbody>
           ${items.length ? items.map((it) => `
             <tr>
-              <td>${esc(it.description)}</td>
+              <td>${esc(maskCosts(it.description))}</td>
               <td>${esc(kindLabel(it.kind))}</td>
               <td>${esc(formatSheetDate(it.completed_at))}</td>
             </tr>`).join('') : '<tr><td colspan="3">No work has been completed on this vehicle yet.</td></tr>'}

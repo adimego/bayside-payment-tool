@@ -396,3 +396,10 @@ export function smsAlertText({ year, make, model, stock, stage } = {}) {
   if (text.length > 140) text = `${text.slice(0, 137).trimEnd()}...`;
   return text;
 }
+
+/** Replace dollar amounts with "[cost hidden]". Used for the customer work sheet. */
+export function maskCosts(text) {
+  return String(text ?? '')
+    .replace(/\$\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, '[cost hidden]')
+    .replace(/[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(dollars|usd)\b/gi, '[cost hidden]');
+}

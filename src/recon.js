@@ -207,3 +207,11 @@ export async function getMetricsStart() {
 export async function setMetricsStart(start) {
   return supabase.rpc('recon_set_metrics_start', { p_start: start });
 }
+
+export async function decideAllItems(vehicleId, decision, notes) {
+  return supabase.rpc('recon_decide_all', { p_vehicle: vehicleId, p_decision: decision, p_notes: notes || null });
+}
+
+export async function completeAllItems(vehicleId) {
+  return supabase.rpc('recon_complete_all', { p_vehicle: vehicleId });
+}

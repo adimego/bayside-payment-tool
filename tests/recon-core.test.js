@@ -4,7 +4,7 @@ import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
   isArchived, archiveReason, archiveLeftAt, archiveVehicles,
-  normalizeMobile, isValidMobile, smsAlertText, formatMetricsSince, metricsAveragesLabel,
+  normalizeMobile, isValidMobile, smsAlertText, formatMetricsSince, metricsAveragesLabel, maskCosts,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
   queueSummary, buildTimeline, formatStamp, overrideTargets, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
@@ -327,4 +327,17 @@ test('time in stage starts at the metrics start when that is later', () => {
   assert.equal(timeInStage({ stage_entered_at: '2026-12-01T12:00:00Z' }, now, start), '0m');
   const later = Date.parse('2026-12-08T09:15:00Z');
   assert.equal(timeInStage({ stage_entered_at: '2026-12-01T12:00:00Z' }, later, start), '4h 15m');
+});
+
+test('customer work sheet masks dollar amounts and lists only completed work', () => {
+  assert.equal(maskCosts('Brake job $1,250.50 and 300 dollars'), 'Brake job [cost hidden] and [cost hidden]');
+  assert.equal(maskCosts('No price here'), 'No price here');
+  const rows = sheetItems([
+    { description: 'Oil change $40', status: 'completed', completed_at: '2026-12-02T15:00:00Z' },
+    { description: 'Pending line $99', status: 'pending', completed_at: null },
+    { description: 'Approved line', status: 'approved', completed_at: null },
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(maskCosts(rows[0].description), 'Oil change [cost hidden]');
+  assert.equal(Object.keys(rows[0]).some((k) => /cost|parts|labor|note/i.test(k)), false);
 });
