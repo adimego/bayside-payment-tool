@@ -4,7 +4,7 @@ import {
   STAGES, nextStage, formatDuration, timeInStage, stageCounts, vehicleTitle, matchesSearch,
   boardVehicles, pendingCountMap, itemTotal, rolesForProfile, moveAction, describeEvent, formatEastern,
   isArchived, archiveReason, archiveLeftAt, archiveVehicles,
-  normalizeMobile, isValidMobile, smsAlertText, formatMetricsSince, metricsAveragesLabel, maskCosts,
+  normalizeMobile, isValidMobile, smsAlertText, formatMetricsSince, metricsAveragesLabel, maskCosts, workTotals, workTotalsByVehicle,
   formatMoney, parseMoney, kindLabel, statusLabel, validateItemInput, filterSavedItems, wholesaleState, buildQueue,
   queueSummary, buildTimeline, formatStamp, overrideTargets, formatDays, formatRange, formatSheetDate, stageBarWidths, sheetItems,
 } from '../src/recon-core.js';
@@ -341,3 +341,52 @@ test('customer work sheet masks dollar amounts and lists only completed work', (
   assert.equal(maskCosts(rows[0].description), 'Oil change [cost hidden]');
   assert.equal(Object.keys(rows[0]).some((k) => /cost|parts|labor|note/i.test(k)), false);
 });
+
+test('work totals: recommended, declined, running, approved so far', () => {
+  const items = [
+    { vehicle_id: 'a', status: 'approved', parts_cost: 100, labor_cost: 50 },
+    { vehicle_id: 'a', status: 'completed', parts_cost: 20, labor_cost: 30 },
+    { vehicle_id: 'a', status: 'declined', parts_cost: 200, labor_cost: 100 },
+    { vehicle_id: 'a', status: 'pending', parts_cost: 10.5, labor_cost: 5 },
+    { vehicle_id: 'b', status: 'declined', parts_cost: 40, labor_cost: 0 },
+  ];
+  const t = workTotals(items.filter((i) => i.vehicle_id === 'a'));
+  assert.equal(t.recommended, 515.5);
+  assert.equal(t.declined, 300);
+  assert.equal(t.running, 215.5);
+  assert.equal(t.approved, 200);
+  assert.equal(t.runningLabel, 'Approved + pending');
+  assert.deepEqual(t.parts, { recommended: 330.5, declined: 200, approved: 120, pending: 10.5 });
+  assert.deepEqual(t.labor, { recommended: 185, declined: 100, approved: 80, pending: 5 });
+
+  const done = workTotals(items.filter((i) => i.status !== 'pending'));
+  assert.equal(done.runningLabel, 'Approved');
+  assert.equal(done.running, done.approved);
+
+  const allDeclined = workTotals([{ status: 'declined', parts_cost: 40, labor_cost: 0 }]);
+  assert.equal(allDeclined.running, 0);
+  assert.equal(allDeclined.runningLabel, 'Approved');
+
+  assert.equal(workTotals([]).lineCount, 0);
+  const byVehicle = workTotalsByVehicle(items);
+  assert.equal(byVehicle.get('a').running, 215.5);
+  assert.equal(byVehicle.get('b').running, 0);
+});
+
+test('totals show only in staff branches; Sales view and customer work sheet have none', async () => {
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/recon-ui.js', import.meta.url), 'utf8');
+  const vehicleCard = ui.slice(ui.indexOf('const itemsCard = !showItems ? `'), ui.indexOf('const showNext ='));
+  const salesBranch = vehicleCard.slice(0, vehicleCard.indexOf("` : `"));
+  const staffBranch = vehicleCard.slice(vehicleCard.indexOf("` : `"));
+  assert.equal(/totals/i.test(salesBranch), false);
+  assert.equal(staffBranch.includes('${totalsBlock(state.items)}'), true);
+  assert.equal(ui.includes('${run}'), true);
+  assert.match(ui, /const run = showItems &&/);
+  const sheet = ui.slice(ui.indexOf('async function renderWorksheet'));
+  assert.equal(/totalsBlock|totalsFromTotals|workTotals|parts_cost|labor_cost/.test(sheet), false);
+  const queue = ui.slice(ui.indexOf('async function renderApprovals'), ui.indexOf('async function renderMetrics'));
+  assert.match(queue, /if \(!canApprove\(\)\)/);
+  assert.equal(queue.includes('totalsFromTotals(queueTotals.get(q.vehicle.id), true)'), true);
+});
+

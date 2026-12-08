@@ -254,6 +254,11 @@ begin
     ('Shop cannot restore a vehicle', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_restore_vehicle(%L)', v1))),
     ('Sales cannot restore a vehicle', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_restore_vehicle(%L)', v1)));
 
+  -- Totals are computed client-side from recon_work_items, which Sales cannot read.
+  insert into res (label, expect, outcome) values
+    ('Sales get no rows to build totals from', '0', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_work_items')),
+    ('Anonymous cannot read line costs for totals', 'ERR 42501', pg_temp.val('anon', null, 'select count(*) from public.recon_work_items'));
+
   update res set pass = case
     when expect = 'ERR' then outcome like 'ERR%'
     when expect like 'ERR %' then outcome like expect || '%'

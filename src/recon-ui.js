@@ -3,13 +3,13 @@ import {
   currentProfile, isSignedIn, isApprovedStaff, isAdmin, currentRoles, canViewRecon, canShop, canApprove,
 } from './staff.js';
 import {
-  listReconVehicles, listPendingItems, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
+  listReconVehicles, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
   listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
   markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
   getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
   listArchivedVehicles, listVehicleQuotes, restoreReconVehicle,
   listItemNotes, addItemNote, getMetricsStart, setMetricsStart,
-  decideAllItems, completeAllItems,
+  decideAllItems, completeAllItems, listItemCostRows,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
@@ -18,6 +18,7 @@ import {
   itemCounts, wholesaleState, buildQueue, queueSummary, buildTimeline, formatStamp,
   formatDays, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
   isArchived, archiveReason, archiveLeftAt, archiveVehicles, metricsAveragesLabel, maskCosts,
+  workTotals, workTotalsByVehicle,
 } from './recon-core.js';
 import { sharedQuoteUrl, customerFirstName } from './share.js';
 
@@ -102,6 +103,25 @@ export async function renderRecon(app, parts = [], getInventory = () => []) {
   return renderBoard(app, getInventory);
 }
 
+// Staff only. Totals over every line on the vehicle, all requests. Running = recommended minus declined.
+function totalsFromTotals(t, split = false) {
+  if (!t || !t.lineCount) return '';
+  const row = (label, value, parts, labor, cls = '') => `<div class="wt ${cls}"><span>${esc(label)}</span><strong>${esc(formatMoney(value))}</strong></div>`
+    + (split ? `<div class="wt-split">Parts ${esc(formatMoney(parts))} · Labor ${esc(formatMoney(labor))}</div>` : '');
+  const runParts = Math.round((t.parts.recommended - t.parts.declined) * 100) / 100;
+  const runLabor = Math.round((t.labor.recommended - t.labor.declined) * 100) / 100;
+  return `<div class="work-totals" aria-label="Work totals">
+    ${row('Recommended', t.recommended, t.parts.recommended, t.labor.recommended)}
+    ${row('Declined', t.declined, t.parts.declined, t.labor.declined)}
+    ${row(t.runningLabel, t.running, runParts, runLabor, 'running')}
+    ${t.pendingCount ? row('Approved so far', t.approved, t.parts.approved, t.labor.approved) : ''}
+  </div>`;
+}
+
+function totalsBlock(items, split = false) {
+  return totalsFromTotals(workTotals(items), split);
+}
+
 async function renderBoard(app, getInventory) {
   const invMap = inventoryByStock(getInventory());
   const showItems = canSeeItems();
@@ -157,9 +177,13 @@ async function renderBoard(app, getInventory) {
   const archived = archivedRes.data || [];
   if (archivedRes.error) console.error(archivedRes.error);
   let pending = new Map();
+  let totals = new Map();
   if (showItems) {
-    const res = await listPendingItems();
-    if (!res.error) pending = pendingCountMap(res.data);
+    const res = await listItemCostRows();
+    if (!res.error) {
+      pending = pendingCountMap((res.data || []).filter((r) => r.status === 'pending'));
+      totals = workTotalsByVehicle(res.data);
+    }
   }
 
   const stagesEl = document.getElementById('rc-stages');
@@ -205,12 +229,14 @@ async function renderBoard(app, getInventory) {
     listEl.innerHTML = `<div class="rboard">${rows.map((v) => {
       const n = pending.get(v.id) || 0;
       const pend = showItems ? (n ? `<span class="pend">${n} pending</span>` : '<span class="pend none">No pending items</span>') : '';
+      const vt = totals.get(v.id);
+      const run = showItems && vt && vt.lineCount ? `<span class="pend">${esc(formatMoney(vt.running))} ${vt.pendingCount ? 'approved + pending' : 'approved'}</span>` : '';
       return `<a class="rcard" href="#/recon/vehicle/${encodeURIComponent(v.stock)}">
         ${photoFor(v, invMap)}
         <div>
           <div class="title">${esc(vehicleTitle(v))}</div>
           <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${searching ? ` · ${esc(v.stage)}` : ''}</div>
-          <div class="nums"><span class="age">${esc(timeInStage(v, now, startAt))} in stage</span>${pend}</div>
+          <div class="nums"><span class="age">${esc(timeInStage(v, now, startAt))} in stage</span>${pend}${run}</div>
         </div>
       </a>`;
     }).join('')}</div>` + archivedHtml + wholesaleHtml;
@@ -442,6 +468,7 @@ async function renderVehicle(app, stock, getInventory) {
             </form>
           </details>` : ''}
         ${state.items.length ? state.items.map((it) => itemRow(it, v.stage)).join('') : '<p class="hint">No work items yet.</p>'}
+        ${totalsBlock(state.items)}
         ${!archived && !isWholesale && v.stage === 'Pending Approval' && canApprove() && state.items.some((it) => it.status === 'pending') ? `
           <div class="bulk-actions">
             <button class="btn primary" type="button" data-act="approve-all">Approve all</button>
@@ -819,6 +846,7 @@ async function renderApprovals(app, getInventory) {
   const me = currentProfile()?.id;
   const msgs = new Map();
   let queueNotes = [];
+  let queueTotals = new Map();
   let queueStart = '';
 
   async function load() {
@@ -834,6 +862,7 @@ async function renderApprovals(app, getInventory) {
     ]);
     queueNotes = noteLists.flatMap((r) => r.data || []);
     queueStart = startAt || '';
+    queueTotals = workTotalsByVehicle(res.allItems);
     draw(buildQueue(res.vehicles, res.requests, res.items, res.approvals));
   }
 
@@ -874,6 +903,7 @@ async function renderApprovals(app, getInventory) {
               <a class="btn small" href="#/recon/vehicle/${encodeURIComponent(q.vehicle.stock)}">Open vehicle</a>
             </div>
             ${q.items.map(lineHtml).join('')}
+            ${totalsFromTotals(queueTotals.get(q.vehicle.id), true)}
             ${m ? `<p class="form-msg err" role="status">${esc(m)}</p>` : ''}
             ${q.items.some((it) => it.status === 'pending') ? `
             <div class="bulk-actions">

@@ -314,3 +314,5 @@ Zurich Shield wording and colors come from [zurichshield.com](https://www.zurich
 
 **Costs in notes and on the work sheet.** The "Mentions costs" checkbox is gone and the column is kept but unused. Sales see every note, with dollar amounts replaced by "[cost hidden]". The printable customer work sheet lists only completed work and masks dollar amounts in descriptions; it has no cost columns and no notes.
 
+**Work totals.** Shop, Approver, and Admin see a totals block under the work items on the vehicle page (including archive detail) and in the approval queue: Recommended (every line, all requests), Declined, the running total (Recommended minus Declined, labeled "Approved" once nothing is pending or "Approved + pending" while lines are pending), and "Approved so far" while lines are pending. The queue also splits each total into parts and labor. Board cards show the compact running total for those roles. Totals are summed in the browser from `recon_work_items`, which row security limits to staff, so Sales get no rows and see no totals. The customer work sheet has no totals.
+

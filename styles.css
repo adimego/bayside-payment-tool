@@ -763,3 +763,9 @@ body.sheet main { max-width: none; padding: 1rem 1rem 2rem; background: transpar
 
 .bulk-actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-top: .8rem; }
 .bulk-actions .line-note { flex: 1 1 220px; }
+
+.work-totals { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, #ddd); display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+.work-totals .wt { display: contents; }
+.work-totals .wt strong { text-align: right; font-variant-numeric: tabular-nums; }
+.work-totals .wt.running span, .work-totals .wt.running strong { font-weight: 700; }
+.work-totals .wt-split { grid-column: 1 / -1; font-size: 0.85em; opacity: 0.75; margin: -2px 0 4px; text-align: right; }

@@ -20,6 +20,11 @@ export async function listPendingItems() {
   return supabase.from('recon_work_items').select('vehicle_id').eq('status', 'pending').limit(5000);
 }
 
+// Staff only (Sales gets an empty list from the database). Every line on every vehicle, all requests, for the totals.
+export async function listItemCostRows() {
+  return supabase.from('recon_work_items').select('vehicle_id, status, parts_cost, labor_cost').limit(10000);
+}
+
 export async function getReconVehicle(stock) {
   return supabase.from('recon_vehicles').select(VEHICLE_COLS).eq('stock', stock).maybeSingle();
 }
@@ -144,17 +149,22 @@ export async function listApprovalQueue() {
   if (rRes.error) return { error: rRes.error };
   const reqIds = (rRes.data || []).map((r) => r.id);
   if (!reqIds.length) return { vehicles, requests: [], items: [], approvals: [] };
-  const [iRes, aRes] = await Promise.all([
+  const [iRes, aRes, allRes] = await Promise.all([
     supabase.from('recon_work_items')
       .select('id, vehicle_id, request_id, description, kind, parts_cost, labor_cost, status, created_at')
       .in('request_id', reqIds),
     supabase.from('recon_approvals')
       .select('item_id, decision, decided_by, decided_by_name, decided_at, notes')
       .in('request_id', reqIds),
+    // Every line on these vehicles, all requests, for the totals.
+    supabase.from('recon_work_items')
+      .select('vehicle_id, status, parts_cost, labor_cost')
+      .in('vehicle_id', ids),
   ]);
   if (iRes.error) return { error: iRes.error };
   if (aRes.error) return { error: aRes.error };
-  return { vehicles, requests: rRes.data || [], items: iRes.data || [], approvals: aRes.data || [] };
+  if (allRes.error) return { error: allRes.error };
+  return { vehicles, requests: rRes.data || [], items: iRes.data || [], approvals: aRes.data || [], allItems: allRes.data || [] };
 }
 
 export async function getReconMetrics(days = 30) {

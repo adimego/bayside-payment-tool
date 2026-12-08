@@ -403,3 +403,44 @@ export function maskCosts(text) {
     .replace(/\$\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?/g, '[cost hidden]')
     .replace(/[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(dollars|usd)\b/gi, '[cost hidden]');
 }
+
+const cents = (n) => Math.round(n * 100) / 100;
+
+/** Totals over every line item on a vehicle, across all of its requests. Staff only (the rows come from a staff-only table). */
+export function workTotals(items) {
+  const t = {
+    lineCount: 0, pendingCount: 0,
+    recommended: 0, declined: 0, approved: 0, pending: 0,
+    parts: { recommended: 0, declined: 0, approved: 0, pending: 0 },
+    labor: { recommended: 0, declined: 0, approved: 0, pending: 0 },
+  };
+  for (const it of items || []) {
+    const parts = Number(it.parts_cost) || 0;
+    const labor = Number(it.labor_cost) || 0;
+    const bucket = it.status === 'declined' ? 'declined'
+      : (it.status === 'approved' || it.status === 'completed') ? 'approved' : 'pending';
+    t.lineCount += 1;
+    if (bucket === 'pending') t.pendingCount += 1;
+    t.recommended += parts + labor;
+    t[bucket] += parts + labor;
+    t.parts.recommended += parts; t.parts[bucket] += parts;
+    t.labor.recommended += labor; t.labor[bucket] += labor;
+  }
+  for (const k of ['recommended', 'declined', 'approved', 'pending']) {
+    t[k] = cents(t[k]); t.parts[k] = cents(t.parts[k]); t.labor[k] = cents(t.labor[k]);
+  }
+  t.running = cents(t.recommended - t.declined);
+  t.runningLabel = t.pendingCount ? 'Approved + pending' : 'Approved';
+  return t;
+}
+
+/** Staff only: map of vehicle id to workTotals. */
+export function workTotalsByVehicle(rows) {
+  const groups = new Map();
+  for (const r of rows || []) {
+    if (!groups.has(r.vehicle_id)) groups.set(r.vehicle_id, []);
+    groups.get(r.vehicle_id).push(r);
+  }
+  return new Map([...groups].map(([id, list]) => [id, workTotals(list)]));
+}
+
