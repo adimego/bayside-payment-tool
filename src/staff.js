@@ -209,6 +209,16 @@ export async function adminSetRoles(userId, roleIds) {
   return supabase.rpc('admin_set_roles', { p_user: userId, p_roles: roleIds });
 }
 
+// Store assignments. Admins read every assignment; the database refuses everyone else's.
+export async function adminListUserStores() {
+  return supabase.from('user_stores').select('user_id, store_id');
+}
+
+// Replaces the user's store assignments with exactly this list of store ids. Admin only.
+export async function adminSetStores(userId, storeIds) {
+  return supabase.rpc('admin_set_stores', { p_user: userId, p_stores: storeIds });
+}
+
 export async function listNotifyPrefs() {
   return supabase.rpc('recon_get_notify_prefs');
 }

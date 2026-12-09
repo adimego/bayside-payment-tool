@@ -3,7 +3,16 @@
 // stamps who and when on the server. Nothing here can skip a rule.
 import { supabase } from './staff.js';
 
-const VEHICLE_COLS = 'id, stock, vin, year, make, model, trim_level, stage, stage_entered_at, source, archived_at, exit_outcome, exited_at, created_at';
+const VEHICLE_COLS = 'id, stock, vin, year, make, model, trim_level, stage, stage_entered_at, source, archived_at, exit_outcome, exited_at, created_at, store_id';
+
+// Stores the signed-in user can see (admins: all; everyone else: their assignments).
+export async function listStores() {
+  return supabase
+    .from('stores')
+    .select('id, code, name, short_name, address, phone, website, logo_path')
+    .eq('active', true)
+    .order('id', { ascending: true });
+}
 
 export async function listReconVehicles() {
   return supabase
@@ -25,8 +34,15 @@ export async function listItemCostRows() {
   return supabase.from('recon_work_items').select('vehicle_id, status, parts_cost, labor_cost').limit(10000);
 }
 
-export async function getReconVehicle(stock) {
-  return supabase.from('recon_vehicles').select(VEHICLE_COLS).eq('stock', stock).maybeSingle();
+// Stock numbers repeat across stores. With a store id the lookup is exact; without one,
+// prefer the given store and then the lowest store id the user can see.
+export async function getReconVehicle(stock, storeId = null, preferId = null) {
+  let q = supabase.from('recon_vehicles').select(VEHICLE_COLS).eq('stock', stock);
+  if (storeId) q = q.eq('store_id', storeId);
+  const { data, error } = await q.order('store_id', { ascending: true }).limit(10);
+  if (error) return { data: null, error };
+  const rows = data || [];
+  return { data: rows.find((r) => r.store_id === preferId) || rows[0] || null, error: null };
 }
 
 export async function listVehicleEvents(vehicleId) {
@@ -50,7 +66,7 @@ export async function moveReconStage(vehicleId, toStage, note) {
   return supabase.rpc('recon_move_stage', { p_vehicle: vehicleId, p_to: toStage, p_note: note ?? null });
 }
 
-export async function addReconVehicle({ stock, vin, year, make, model, trim }) {
+export async function addReconVehicle({ stock, vin, year, make, model, trim }, storeId = null) {
   return supabase.rpc('recon_add_vehicle', {
     p_stock: stock,
     p_vin: vin || null,
@@ -58,6 +74,7 @@ export async function addReconVehicle({ stock, vin, year, make, model, trim }) {
     p_make: make || null,
     p_model: model || null,
     p_trim: trim || null,
+    p_store: storeId || null,
   });
 }
 
@@ -129,14 +146,15 @@ export async function deleteSavedItem(id) {
 }
 
 // Vehicles waiting for approval, each with its open request, lines, and any decisions so far.
-export async function listApprovalQueue() {
-  const vRes = await supabase
+export async function listApprovalQueue(storeId = null) {
+  let vq = supabase
     .from('recon_vehicles')
     .select(VEHICLE_COLS)
     .eq('stage', 'Pending Approval')
     .is('archived_at', null)
-    .is('exit_outcome', null)
-    .order('stage_entered_at', { ascending: true });
+    .is('exit_outcome', null);
+  if (storeId) vq = vq.eq('store_id', storeId);
+  const vRes = await vq.order('stage_entered_at', { ascending: true });
   if (vRes.error) return { error: vRes.error };
   const vehicles = vRes.data || [];
   if (!vehicles.length) return { vehicles, requests: [], items: [], approvals: [] };
@@ -167,8 +185,8 @@ export async function listApprovalQueue() {
   return { vehicles, requests: rRes.data || [], items: iRes.data || [], approvals: aRes.data || [], allItems: allRes.data || [] };
 }
 
-export async function getReconMetrics(days = 30) {
-  return supabase.rpc('recon_metrics', { p_days: days });
+export async function getReconMetrics(days = 30, storeId = null) {
+  return supabase.rpc('recon_metrics', { p_days: days, p_store: storeId || null });
 }
 
 export async function adminMoveVehicle(vehicleId, to, reason) {

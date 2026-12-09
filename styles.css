@@ -769,3 +769,10 @@ body.sheet main { max-width: none; padding: 1rem 1rem 2rem; background: transpar
 .work-totals .wt strong { text-align: right; font-variant-numeric: tabular-nums; }
 .work-totals .wt.running span, .work-totals .wt.running strong { font-weight: 700; }
 .work-totals .wt-split { grid-column: 1 / -1; font-size: 0.85em; opacity: 0.75; margin: -2px 0 4px; text-align: right; }
+
+/* Recon store switcher */
+.store-bar { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .8rem; align-items: center; }
+.store-name { font-weight: 700; color: var(--ink); }
+.store-pill { border: 1px solid var(--line, #d8d8d8); background: #fff; color: var(--ink); border-radius: 999px; padding: .35rem .8rem; font: inherit; font-size: .88rem; cursor: pointer; min-height: 2.2rem; }
+.store-pill.active { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+.badge.store { background: #eef1f5; color: #34404f; }

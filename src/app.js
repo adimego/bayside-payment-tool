@@ -608,8 +608,10 @@ function route() {
 }
 
 let lastPath = null;
+// Recon links carry ?store=<code>, which picks the vehicle, so the whole hash counts there.
+const routeKey = (h) => (h.startsWith('#/recon') ? h : h.split('?')[0]);
 window.addEventListener('hashchange', () => {
-  const path = location.hash.split('?')[0];
+  const path = routeKey(location.hash);
   if (path !== lastPath) { lastPath = path; route(); window.scrollTo(0, 0); }
 });
 
@@ -645,7 +647,7 @@ async function start() {
     }
     console.error(err);
   }
-  lastPath = location.hash.split('?')[0];
+  lastPath = routeKey(location.hash);
   route();
   initAds();
   initChat({

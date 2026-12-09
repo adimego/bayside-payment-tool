@@ -20,12 +20,15 @@ import {
   adminDeactivate,
   adminListRoles,
   adminSetRoles,
+  adminListUserStores,
+  adminSetStores,
   listNotifyPrefs,
   setNotifyPrefs,
   listSmsCarriers,
   setTextPrefs,
 } from './staff.js';
 import { ROLES, rolesForProfile, normalizeMobile, isValidMobile } from './recon-core.js';
+import { listStores } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js';
 import { customQuoteHash } from './custom-vehicle.js';
@@ -553,12 +556,14 @@ export async function renderAdmin(app) {
       <div id="ad-quotes"></div>
     </div>`;
 
-  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: carriers, error: cErr }] = await Promise.all([
+  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: carriers, error: cErr }, { data: storeList, error: sErr }, { data: storeRows, error: usErr }] = await Promise.all([
     adminListProfiles(),
     adminListQuotes(),
     adminListRoles(),
     listNotifyPrefs(),
     listSmsCarriers(),
+    listStores(),
+    adminListUserStores(),
   ]);
   const pendingEl = document.getElementById('ad-pending');
   const staffEl = document.getElementById('ad-staff');
@@ -578,6 +583,16 @@ export async function renderAdmin(app) {
     </article>`).join('') : '<p class="hint">No pending requests.</p>';
 
   const myId = currentProfile()?.id;
+  // Roles are global; store access is separate. Admins see every store, so they get no boxes.
+  const storeBoxes = (r) => {
+    if (r.role === 'admin') return '<p class="hint roles">Stores: Admin sees every store.</p>';
+    const mine = (storeRows || []).filter((s) => s.user_id === r.id).map((s) => s.store_id);
+    return `<fieldset class="roles" data-stores-for="${esc(r.id)}">
+        <legend class="hint">Stores (what this person can see in Recon)</legend>
+        ${(storeList || []).map((s) => `<label class="role-box"><input type="checkbox" data-store="${s.id}"${mine.includes(s.id) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}
+        <span class="roles-msg hint" role="status"></span>
+      </fieldset>`;
+  };
   const roleBoxes = (r) => {
     if (r.status !== 'approved') return '';
     const have = rolesForProfile(r, roleRows);
@@ -587,10 +602,11 @@ export async function renderAdmin(app) {
         ${ROLES.map((role) => `<label class="role-box"><input type="checkbox" data-role="${role.id}"${have.includes(role.id) ? ' checked' : ''}${role.id === 'admin' && r.id === myId ? ' disabled title="You cannot remove your own Admin role."' : ''}> ${role.label}</label>`).join('')}
         <span class="roles-msg hint" role="status"></span>
       </fieldset>
+      ${storeBoxes(r)}
       ${notifyBoxes(r.id, pref)}
       ${textPrefsForm(r.id, pref, carriers || [])}`;
   };
-  staffEl.innerHTML = ((rErr || nErr) ? `<p class="form-msg err">${esc(errText(rErr || nErr))}</p>` : '') + profiles.map((r) => `
+  staffEl.innerHTML = ((rErr || nErr || sErr || usErr) ? `<p class="form-msg err">${esc(errText(rErr || nErr || sErr || usErr))}</p>` : '') + profiles.map((r) => `
     <article class="qrow">
       <div><strong>${esc(r.full_name)}</strong><div class="meta">${esc(r.email)} · ${esc(r.role)} · ${esc(r.status)}</div>${roleBoxes(r)}</div>
       <div class="qactions">
@@ -599,6 +615,24 @@ export async function renderAdmin(app) {
     </article>`).join('') || '<p class="hint">No staff yet.</p>';
 
   staffEl.addEventListener('change', async (e) => {
+    const sbox = e.target.closest('input[data-store]');
+    if (sbox) {
+      const swrap = sbox.closest('[data-stores-for]');
+      const sboxes = [...swrap.querySelectorAll('input[data-store]')];
+      const ids = sboxes.filter((b) => b.checked).map((b) => Number(b.dataset.store));
+      const smsg = swrap.querySelector('.roles-msg');
+      sboxes.forEach((b) => { b.disabled = true; });
+      smsg.textContent = 'Saving…';
+      const { error } = await adminSetStores(swrap.dataset.storesFor, ids);
+      sboxes.forEach((b) => { b.disabled = false; });
+      if (error) {
+        sbox.checked = !sbox.checked;
+        smsg.textContent = errText(error, 'Could not save.');
+      } else {
+        smsg.textContent = 'Saved';
+      }
+      return;
+    }
     const box = e.target.closest('input[data-role]');
     if (!box) return;
     const wrap = box.closest('[data-roles-for]');

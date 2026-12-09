@@ -3,7 +3,7 @@ import {
   currentProfile, isSignedIn, isApprovedStaff, isAdmin, currentRoles, canViewRecon, canShop, canApprove,
 } from './staff.js';
 import {
-  listReconVehicles, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
+  listStores, listReconVehicles, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
   listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
   markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
   getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
@@ -19,10 +19,50 @@ import {
   formatDays, formatSheetDate, stageBarWidths, sheetItems, overrideTargets,
   isArchived, archiveReason, archiveLeftAt, archiveVehicles, metricsAveragesLabel, maskCosts,
   workTotals, workTotalsByVehicle,
+  stageLabel, storeText, vehicleHash, resolveStoreChoice, storeOptions, inStore, storeAddressLines,
 } from './recon-core.js';
 import { sharedQuoteUrl, customerFirstName } from './share.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---- Store context ----------------------------------------------------------------------
+// ctx.selected is a store code, or 'all' (admins with more than one store). Stock numbers
+// repeat across stores, so links to a vehicle carry ?store=<code> for every store but CDJR VA.
+const ctx = { stores: [], selected: '' };
+const storeKey = () => `bayside.recon.store.${currentProfile()?.id || 'anon'}`;
+const selectedStore = () => ctx.stores.find((s) => s.code === ctx.selected) || null;
+const selectedStoreId = () => selectedStore()?.id ?? null;
+const storeOf = (v) => ctx.stores.find((s) => s.id === v?.store_id) || null;
+const vlink = (v, suffix = '') => vehicleHash(v, ctx.stores, suffix);
+// Stage and sentence labels for a vehicle's store, or the selected store when no vehicle is given.
+const sl = (text, v) => storeText(text, v ? storeOf(v) : selectedStore());
+const stl = (stage, v) => stageLabel(stage, v ? storeOf(v) : selectedStore());
+const storeBadge = (v) => (ctx.selected === 'all' && storeOf(v) ? ` <span class="badge store">${esc(storeOf(v).short_name)}</span>` : '');
+function setStore(code) {
+  ctx.selected = code;
+  try { localStorage.setItem(storeKey(), code); } catch { /* private mode */ }
+}
+function hashStoreCode() {
+  const q = (location.hash || '').split('?')[1] || '';
+  return new URLSearchParams(q).get('store') || '';
+}
+
+async function loadStores() {
+  const { data, error } = await listStores();
+  if (error) return error;
+  ctx.stores = data || [];
+  let saved = '';
+  try { saved = localStorage.getItem(storeKey()) || ''; } catch { /* private mode */ }
+  ctx.selected = resolveStoreChoice(ctx.stores, ctx.selected || saved, isAdmin());
+  return null;
+}
+
+function storeBarHtml() {
+  const opts = storeOptions(ctx.stores, isAdmin());
+  if (ctx.stores.length === 1) return `<div class="store-bar"><span class="store-name">${esc(ctx.stores[0].name)}</span></div>`;
+  return `<div class="store-bar" role="group" aria-label="Store">${opts.map((o) =>
+    `<button type="button" class="store-pill${o.value === ctx.selected ? ' active' : ''}" data-store="${esc(o.value)}" aria-pressed="${o.value === ctx.selected}">${esc(o.label)}</button>`).join('')}</div>`;
+}
 
 let metricsStartCache = null;
 async function metricsStart() {
@@ -55,6 +95,7 @@ function canAddNotes() {
 
 const STAGE_KEY = 'bayside.recon.stage';
 const SHORT = { 'New Arrival': 'New Arrival', 'CDJR Shop': 'CDJR Shop', 'Pending Approval': 'Pending Approval', 'CDJR Shop Approved': 'Shop Approved', 'Frontline Ready': 'Frontline Ready' };
+const shortStage = (s) => (s === 'CDJR Shop' ? stl(s) : SHORT[s]);
 
 function gate(app) {
   if (!isSignedIn()) {
@@ -86,21 +127,43 @@ function inventoryByStock(inventory) {
 }
 
 function photoFor(v, invMap) {
-  const inv = invMap.get(String(v.stock));
+  // The inventory feed belongs to CDJR VA only; another store's stock number must not borrow its photo.
+  const inv = storeOf(v)?.code === 'cdjr-va' ? invMap.get(String(v.stock)) : null;
   return vehiclePhotoHtml(inv || { year: v.year, make: v.make, model: v.model, trim: v.trim_level }, { className: 'vthumb' });
 }
 
 export async function renderRecon(app, parts = [], getInventory = () => []) {
   document.body.classList.remove('sheet');
   if (!gate(app)) return;
-  if (parts[1] === 'vehicle' && parts[2] && parts[3] === 'saved') return renderSavedItems(app, decodeURIComponent(parts[2]), getInventory);
-  if (parts[1] === 'vehicle' && parts[2] && parts[3] === 'sheet') return renderWorksheet(app, decodeURIComponent(parts[2]));
-  if (parts[1] === 'vehicle' && parts[2]) return renderVehicle(app, decodeURIComponent(parts[2]), getInventory);
-  if (parts[1] === 'saved') return renderSavedItems(app, null, getInventory);
-  if (parts[1] === 'approvals') return renderApprovals(app, getInventory);
-  if (parts[1] === 'metrics') return renderMetrics(app);
-  if (parts[1] === 'archive') return renderArchive(app, getInventory);
-  return renderBoard(app, getInventory);
+  const storeErr = await loadStores();
+  if (storeErr || !ctx.stores.length) {
+    app.innerHTML = `<div class="card"><h1>Recon</h1><p>${storeErr ? esc(storeErr.message || 'Could not load your stores.') : 'You are not assigned to a store yet. Ask an admin to assign you to one.'}</p></div>`;
+    return;
+  }
+  const code = hashStoreCode();
+  const stock = parts[2] ? decodeURIComponent(parts[2]) : '';
+  if (parts[1] === 'vehicle' && stock) {
+    const forStore = ctx.stores.find((s) => s.code === code) || null;
+    if (parts[3] === 'saved') return renderSavedItems(app, stock, getInventory, forStore);
+    if (parts[3] === 'sheet') return renderWorksheet(app, stock, forStore);
+    return renderVehicle(app, stock, getInventory, forStore);
+  }
+  if (parts[1] === 'saved') return renderSavedItems(app, null, getInventory, null);
+  // List pages sit under the store switcher.
+  app.innerHTML = '<div id="rc-store-bar"></div><div id="rc-body"></div>';
+  const bar = document.getElementById('rc-store-bar');
+  bar.innerHTML = storeBarHtml();
+  bar.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-store]');
+    if (!b || b.dataset.store === ctx.selected) return;
+    setStore(b.dataset.store);
+    renderRecon(app, parts, getInventory);
+  });
+  const body = document.getElementById('rc-body');
+  if (parts[1] === 'approvals') return renderApprovals(body, getInventory);
+  if (parts[1] === 'metrics') return renderMetrics(body);
+  if (parts[1] === 'archive') return renderArchive(body, getInventory);
+  return renderBoard(body, getInventory);
 }
 
 // Staff only. Totals over every line on the vehicle, all requests. Running = recommended minus declined.
@@ -125,6 +188,7 @@ function totalsBlock(items, split = false) {
 async function renderBoard(app, getInventory) {
   const invMap = inventoryByStock(getInventory());
   const showItems = canSeeItems();
+  const storeId = selectedStoreId();
   let stage = sessionStorage.getItem(STAGE_KEY);
   if (!STAGES.includes(stage)) stage = STAGES[0];
   let text = '';
@@ -144,7 +208,7 @@ async function renderBoard(app, getInventory) {
     <div class="stages" id="rc-stages" role="tablist" aria-label="Recon stages"></div>
     <input class="search" id="rc-search" type="search" placeholder="Search stock, VIN, year, make, or model, including archive" aria-label="Search recon vehicles" autocomplete="off">
     <div id="rc-list"></div>
-    ${canShop() ? `
+    ${canShop() && storeId ? `
     <details class="card" id="rc-add-wrap">
       <summary><strong>Add a vehicle by hand</strong></summary>
       <p class="hint">Vehicles from the vAuto report are added for you. Use this for a unit that is not on the report.</p>
@@ -172,9 +236,9 @@ async function renderBoard(app, getInventory) {
     summary.textContent = error.message || 'Could not load the recon board.';
     return;
   }
-  const vehicles = data || [];
-  const wholesale = wholesaleRes.data || [];
-  const archived = archivedRes.data || [];
+  const vehicles = (data || []).filter((v) => inStore(v, storeId));
+  const wholesale = (wholesaleRes.data || []).filter((v) => inStore(v, storeId));
+  const archived = (archivedRes.data || []).filter((v) => inStore(v, storeId));
   if (archivedRes.error) console.error(archivedRes.error);
   let pending = new Map();
   let totals = new Map();
@@ -197,7 +261,7 @@ async function renderBoard(app, getInventory) {
     if (queueLink) queueLink.textContent = `Approval queue · ${counts['Pending Approval']} waiting`;
     stagesEl.innerHTML = STAGES.map((s) => `
       <button type="button" class="stage-tab${s === stage ? ' active' : ''}" data-stage="${esc(s)}" role="tab" aria-selected="${s === stage}">
-        <span class="sn">${esc(SHORT[s])}</span><span class="sc">${counts[s]}</span>
+        <span class="sn">${esc(shortStage(s))}</span><span class="sc">${counts[s]}</span>
       </button>`).join('');
     const now = Date.now();
     const rows = boardVehicles(vehicles, { stage, text });
@@ -207,11 +271,11 @@ async function renderBoard(app, getInventory) {
           <h2>Wholesale</h2>
           <p class="hint">${wholesale.length} ${wholesale.length === 1 ? 'unit' : 'units'} left the recon process. Open one to move it back.</p>
           <div class="rboard">${wholesale.map((v) => `
-            <a class="rcard" href="#/recon/vehicle/${encodeURIComponent(v.stock)}">
+            <a class="rcard" href="${vlink(v)}">
               ${photoFor(v, invMap)}
               <div>
                 <div class="title">${esc(vehicleTitle(v))}</div>
-                <div class="meta"><span class="badge declined">Wholesale</span> Stock ${esc(v.stock)}</div>
+                <div class="meta"><span class="badge declined">Wholesale</span>${storeBadge(v)} Stock ${esc(v.stock)}</div>
               </div>
             </a>`).join('')}</div>
         </div>`
@@ -223,7 +287,7 @@ async function renderBoard(app, getInventory) {
         <div class="rboard">${archivedRows.map((v) => archiveCard(v, invMap)).join('')}</div>
       </div>` : '';
     if (!rows.length) {
-      listEl.innerHTML = `<div class="card"><p class="hint">${searching && !archivedRows.length ? 'No vehicles match that search.' : searching ? 'No live vehicles match that search.' : `Nothing in ${esc(stage)} right now.`}</p></div>` + archivedHtml + wholesaleHtml;
+      listEl.innerHTML = `<div class="card"><p class="hint">${searching && !archivedRows.length ? 'No vehicles match that search.' : searching ? 'No live vehicles match that search.' : `Nothing in ${esc(stl(stage))} right now.`}</p></div>` + archivedHtml + wholesaleHtml;
       return;
     }
     listEl.innerHTML = `<div class="rboard">${rows.map((v) => {
@@ -231,11 +295,11 @@ async function renderBoard(app, getInventory) {
       const pend = showItems ? (n ? `<span class="pend">${n} pending</span>` : '<span class="pend none">No pending items</span>') : '';
       const vt = totals.get(v.id);
       const run = showItems && vt && vt.lineCount ? `<span class="pend">${esc(formatMoney(vt.running))} ${vt.pendingCount ? 'approved + pending' : 'approved'}</span>` : '';
-      return `<a class="rcard" href="#/recon/vehicle/${encodeURIComponent(v.stock)}">
+      return `<a class="rcard" href="${vlink(v)}">
         ${photoFor(v, invMap)}
         <div>
           <div class="title">${esc(vehicleTitle(v))}</div>
-          <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${searching ? ` · ${esc(v.stage)}` : ''}</div>
+          <div class="meta"><span class="badge used">Used</span>${storeBadge(v)} Stock ${esc(v.stock)}${searching ? ` · ${esc(stl(v.stage, v))}` : ''}</div>
           <div class="nums"><span class="age">${esc(timeInStage(v, now, startAt))} in stage</span>${pend}${run}</div>
         </div>
       </a>`;
@@ -262,7 +326,7 @@ async function renderBoard(app, getInventory) {
       const msg = document.getElementById('rc-add-msg');
       const f = Object.fromEntries(new FormData(form).entries());
       f.stock = String(f.stock || '').trim();
-      const inv = getInventory().find((v) => String(v.stock) === f.stock);
+      const inv = selectedStore()?.code === 'cdjr-va' ? getInventory().find((v) => String(v.stock) === f.stock) : null;
       if (inv && inv.condition !== 'Used') {
         msg.className = 'form-msg err';
         msg.textContent = 'Only used and trade vehicles go through recon.';
@@ -270,7 +334,7 @@ async function renderBoard(app, getInventory) {
       }
       msg.className = 'form-msg';
       msg.textContent = 'Adding…';
-      const { error: addErr } = await addReconVehicle(f);
+      const { error: addErr } = await addReconVehicle(f, storeId);
       if (addErr) {
         msg.className = 'form-msg err';
         msg.textContent = /duplicate|unique/i.test(addErr.message || '') ? 'That stock number is already on the board.' : (addErr.message || 'Could not add the vehicle.');
@@ -312,11 +376,11 @@ function archiveCard(v, invMap) {
   const work = v.approved_total == null
     ? (Number(v.approved_count) ? `${v.approved_count} approved ${Number(v.approved_count) === 1 ? 'item' : 'items'}` : 'No approved work')
     : `${formatMoney(v.approved_total)} approved work`;
-  return `<a class="rcard" href="#/recon/vehicle/${encodeURIComponent(v.stock)}">
+  return `<a class="rcard" href="${vlink(v)}">
     ${photoFor(v, invMap)}
     <div>
       <div class="title">${esc(vehicleTitle(v))}</div>
-      <div class="meta"><span class="badge declined">Archived</span>${reason ? ` <span class="badge ${reason === 'Wholesale' ? 'declined' : 'used'}">${esc(reason)}</span>` : ''} Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
+      <div class="meta"><span class="badge declined">Archived</span>${storeBadge(v)}${reason ? ` <span class="badge ${reason === 'Wholesale' ? 'declined' : 'used'}">${esc(reason)}</span>` : ''} Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
       <div class="nums"><span class="age">${left ? esc(formatEastern(left)) : ''}</span><span class="pend">${esc(work)}</span><span class="pend">${quotes} ${quotes === 1 ? 'quote' : 'quotes'}</span></div>
     </div>
   </a>`;
@@ -334,12 +398,13 @@ async function renderArchive(app, getInventory) {
     <div id="ar-list"><p class="hint">Loading…</p></div>`;
 
   const { data, error } = await listArchivedVehicles();
+  const storeId = selectedStoreId();
   const listEl = document.getElementById('ar-list');
   if (error) {
     listEl.innerHTML = `<div class="card"><p class="form-msg err">${esc(error.message || 'Could not load the archive.')}</p></div>`;
     return;
   }
-  const vehicles = data || [];
+  const vehicles = (data || []).filter((v) => inStore(v, storeId));
   let text = '';
   const draw = () => {
     const rows = archiveVehicles(vehicles, { text });
@@ -356,19 +421,21 @@ async function renderArchive(app, getInventory) {
   });
 }
 
-async function renderVehicle(app, stock, getInventory) {
+async function renderVehicle(app, stock, getInventory, forStore = null) {
   const invMap = inventoryByStock(getInventory());
   const showItems = canSeeItems();
   const state = { v: null, events: [], items: [], approvals: [], sales: [], quotes: [], notes: [], startAt: '', editingId: null, msg: '', err: '' };
   app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
 
   async function load() {
-    const { data: v, error } = await getReconVehicle(stock);
+    const { data: v, error } = await getReconVehicle(stock, forStore?.id ?? null, selectedStoreId());
     if (error || !v) {
       app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="${error ? 'form-msg err' : 'hint'}">${esc(error?.message || `Stock ${stock} is not on the recon board.`)}</p></div>`;
       return;
     }
     state.v = v;
+    // Opening a vehicle from another store switches the board to that store.
+    if (storeOf(v) && ctx.selected !== 'all' && ctx.selected !== storeOf(v).code) setStore(storeOf(v).code);
     const [evRes, itemRes, apprRes, salesRes, quoteRes, noteRes, startAt] = await Promise.all([
       listVehicleEvents(v.id),
       showItems ? listVehicleItems(v.id) : Promise.resolve({ data: [] }),
@@ -431,6 +498,8 @@ async function renderVehicle(app, stock, getInventory) {
     const archived = isArchived(v);
     const isWholesale = v.exit_outcome === 'wholesale';
     const act = moveAction({ stage: v.stage, canShop: canShop() && !archived, pendingCount: counts.pending, approvedOpen });
+    act.label = sl(act.label, v);
+    act.hint = sl(act.hint, v);
     const inShop = !archived && !isWholesale && v.stage === 'CDJR Shop';
 
     const entered = new Map();
@@ -438,7 +507,7 @@ async function renderVehicle(app, stock, getInventory) {
     const progress = STAGES.map((s, i) => {
       const cls = i < cur ? 'done' : i === cur ? 'current' : '';
       const when = entered.get(s);
-      return `<div class="step ${cls}"><span class="dot"></span><span class="sl">${esc(s)}</span><span class="st">${i === cur ? esc(timeInStage(v, now, state.startAt)) + ' so far' : when && i < cur ? esc(formatEastern(when).replace(/, \d{4}/, '')) : ''}</span></div>`;
+      return `<div class="step ${cls}"><span class="dot"></span><span class="sl">${esc(stl(s, v))}</span><span class="st">${i === cur ? esc(timeInStage(v, now, state.startAt)) + ' so far' : when && i < cur ? esc(formatEastern(when).replace(/, \d{4}/, '')) : ''}</span></div>`;
     }).join('');
 
     const message = state.err ? `<p class="form-msg err" role="status">${esc(state.err)}</p>` : state.msg ? `<p class="form-msg ok" role="status">${esc(state.msg)}</p>` : '';
@@ -459,7 +528,7 @@ async function renderVehicle(app, stock, getInventory) {
         <h2>Work items</h2>
         ${inShop ? message : ''}
         ${inShop && canShop() ? `
-          <a class="btn rc-wide" href="#/recon/vehicle/${encodeURIComponent(v.stock)}/saved">Add from saved items</a>
+          <a class="btn rc-wide" href="${vlink(v, '/saved')}">Add from saved items</a>
           <details class="rc-add-line">
             <summary>Add a line</summary>
             <form data-form="add" class="rc-form">${itemFields()}
@@ -510,10 +579,10 @@ async function renderVehicle(app, stock, getInventory) {
 
     const timeline = buildTimeline(state.events, state.approvals, state.items);
     const statusHint = archived
-      ? `<span class="badge declined">Archived</span> ${esc(archiveReason(v) || 'Left the recon process')}${archiveLeftAt(v) ? ` · ${esc(formatEastern(archiveLeftAt(v)))}` : ''} · last stage ${esc(v.stage)}`
+      ? `<span class="badge declined">Archived</span> ${esc(archiveReason(v) || 'Left the recon process')}${archiveLeftAt(v) ? ` · ${esc(formatEastern(archiveLeftAt(v)))}` : ''} · last stage ${esc(stl(v.stage, v))}`
       : (isWholesale
         ? `<span class="badge declined">Wholesale</span> Left the recon process${v.exited_at ? ` · ${esc(formatEastern(v.exited_at))}` : ''}`
-        : `${esc(v.stage)} for ${esc(timeInStage(v, now, state.startAt))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}`);
+        : `${esc(stl(v.stage, v))} for ${esc(timeInStage(v, now, state.startAt))}${counts.pending ? ` · ${counts.pending} ${counts.pending === 1 ? 'item' : 'items'} pending approval` : ''}`);
     app.innerHTML = `
       <div id="rc-vehicle">
         <a class="back" href="${archived ? '#/recon/archive' : '#/recon'}">${archived ? '← Archive' : '← Recon board'}</a>
@@ -523,7 +592,7 @@ async function renderVehicle(app, stock, getInventory) {
               <h1 class="rc-title">${esc(vehicleTitle(v))}</h1>
               <div class="meta"><span class="badge used">Used</span> Stock ${esc(v.stock)}${v.vin ? ` · VIN ${esc(v.vin)}` : ''}</div>
               <p class="hint">${statusHint}</p>
-              <p><a class="btn small" href="#/recon/vehicle/${encodeURIComponent(v.stock)}/sheet">Print work sheet</a></p>
+              <p><a class="btn small" href="${vlink(v, '/sheet')}">Print work sheet</a></p>
             </div>
           </div>
           <div class="progress" aria-label="Recon progress">${progress}</div>
@@ -534,7 +603,7 @@ async function renderVehicle(app, stock, getInventory) {
         ${archived && isAdmin() ? `
         <div class="card">
           <h2>Restore</h2>
-          <p class="hint">Bring this vehicle back onto the recon board in ${esc(v.stage)}. History, work, and quotes stay with it. If it is already back in the inventory, the daily sync will do this automatically.</p>
+          <p class="hint">Bring this vehicle back onto the recon board in ${esc(stl(v.stage, v))}. History, work, and quotes stay with it. If it is already back in the inventory, the daily sync will do this automatically.</p>
           <button class="btn primary" type="button" data-act="restore">Restore to recon</button>
           ${message}
         </div>` : ''}
@@ -546,7 +615,7 @@ async function renderVehicle(app, stock, getInventory) {
             <label>Stage
               <select name="to" required>
                 ${overrideTargets({ stage: v.stage, isWholesale }).map((opt) =>
-                  `<option value="${esc(opt.value)}"${opt.disabled ? ' disabled' : ''}>${esc(opt.label)}</option>`).join('')}
+                  `<option value="${esc(opt.value)}"${opt.disabled ? ' disabled' : ''}>${esc(sl(opt.label, v))}</option>`).join('')}
               </select>
             </label>
             <label>Reason (optional)<input name="reason" maxlength="300" autocomplete="off"></label>
@@ -565,7 +634,7 @@ async function renderVehicle(app, stock, getInventory) {
         <div class="card">
           <h2>Timeline</h2>
           ${timeline.length ? `<ul class="timeline">${timeline.map((e) => `
-            <li><div class="when">${esc(formatEastern(e.at))}</div><div class="what">${esc(e.text)}</div>${e.note ? `<div class="when">“${esc(e.note)}”</div>` : ''}</li>`).join('')}</ul>` : '<p class="hint">No history yet.</p>'}
+            <li><div class="when">${esc(formatEastern(e.at))}</div><div class="what">${esc(sl(e.text, v))}</div>${e.note ? `<div class="when">“${esc(e.note)}”</div>` : ''}</li>`).join('')}</ul>` : '<p class="hint">No history yet.</p>'}
         </div>
       </div>`;
 
@@ -708,7 +777,7 @@ async function renderVehicle(app, stock, getInventory) {
   await load();
 }
 
-async function renderSavedItems(app, stock, getInventory) {
+async function renderSavedItems(app, stock, getInventory, forStore = null) {
   if (!canSeeItems()) {
     app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><h1>Saved items</h1><p>Saved items are for Shop and Approver users.</p></div>';
     return;
@@ -717,7 +786,7 @@ async function renderSavedItems(app, stock, getInventory) {
   app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
   let vehicle = null;
   if (stock) {
-    const res = await getReconVehicle(stock);
+    const res = await getReconVehicle(stock, forStore?.id ?? null, selectedStoreId());
     vehicle = res.data || null;
   }
   const { data, error } = await listSavedItems();
@@ -727,7 +796,7 @@ async function renderSavedItems(app, stock, getInventory) {
   }
   const state = { list: data || [], text: '', editingId: null, msg: '', err: '' };
   const canAdd = Boolean(vehicle) && vehicle.stage === 'CDJR Shop' && canShop();
-  const backHref = vehicle ? `#/recon/vehicle/${encodeURIComponent(vehicle.stock)}` : '#/recon';
+  const backHref = vehicle ? vlink(vehicle) : '#/recon';
 
   function listHtml() {
     const rows = filterSavedItems(state.list, state.text);
@@ -758,7 +827,7 @@ async function renderSavedItems(app, stock, getInventory) {
         <h1>${vehicle ? 'Add from saved items' : 'Saved items'}</h1>
         <div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div>
         <p class="hint">${vehicle
-          ? (canAdd ? 'Choose a template to copy onto this ticket. You can edit it after adding.' : 'Line items can only be added while the vehicle is in CDJR Shop.')
+          ? (canAdd ? 'Choose a template to copy onto this ticket. You can edit it after adding.' : `Line items can only be added while the vehicle is in ${stl('CDJR Shop', vehicle)}.`)
           : 'Reusable lines that Shop can copy onto any ticket.'}</p>
         <input class="search" id="sv-search" type="search" placeholder="Search saved items" aria-label="Search saved items" autocomplete="off" value="${esc(state.text)}">
         ${message}
@@ -848,9 +917,10 @@ async function renderApprovals(app, getInventory) {
   let queueNotes = [];
   let queueTotals = new Map();
   let queueStart = '';
+  let lastQueue = [];
 
   async function load() {
-    const res = await listApprovalQueue();
+    const res = await listApprovalQueue(selectedStoreId());
     if (res.error) {
       app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="form-msg err">${esc(res.error.message || 'Could not load the queue.')}</p></div>`;
       return;
@@ -887,6 +957,7 @@ async function renderApprovals(app, getInventory) {
   }
 
   function draw(queue) {
+    lastQueue = queue;
     const now = Date.now();
     app.innerHTML = `
       <div id="rc-queue">
@@ -898,9 +969,9 @@ async function renderApprovals(app, getInventory) {
           const m = msgs.get(q.vehicle.id);
           return `<div class="card" data-vehicle="${esc(q.vehicle.id)}">
             <div class="req-head">
-              <div class="veh">${esc(vehicleTitle(q.vehicle))}</div>
+              <div class="veh">${esc(vehicleTitle(q.vehicle))}${storeBadge(q.vehicle)}</div>
               <div class="meta">Stock ${esc(q.vehicle.stock)} · Requested by ${esc(q.request.requested_by_name || 'Shop')}, ${esc(formatStamp(q.request.requested_at))} · ${esc(timeInStage(q.vehicle, now, queueStart))} in stage</div>
-              <a class="btn small" href="#/recon/vehicle/${encodeURIComponent(q.vehicle.stock)}">Open vehicle</a>
+              <a class="btn small" href="${vlink(q.vehicle)}">Open vehicle</a>
             </div>
             ${q.items.map(lineHtml).join('')}
             ${totalsFromTotals(queueTotals.get(q.vehicle.id), true)}
@@ -960,7 +1031,7 @@ async function renderApprovals(app, getInventory) {
       if (!confirm('Move this vehicle to Wholesale? It leaves the recon board and goes to the Archive.')) { btn.disabled = false; return; }
       ({ error } = await markReconWholesale(btn.dataset.vehicle, reason));
     } else if (act === 'sendback') {
-      if (!confirm('Send this vehicle back to CDJR Shop?')) { btn.disabled = false; return; }
+      if (!confirm(`Send this vehicle back to ${stl('CDJR Shop', (lastQueue.find((q) => q.vehicle.id === btn.dataset.vehicle) || {}).vehicle)}?`)) { btn.disabled = false; return; }
       ({ error } = await moveReconStage(btn.dataset.vehicle, 'CDJR Shop', 'All lines declined'));
     }
     if (error) msgs.set(vehicleId, error.message || 'That did not go through.');
@@ -976,7 +1047,7 @@ async function renderMetrics(app) {
     return;
   }
   app.innerHTML = '<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="hint">Loading…</p></div>';
-  const { data, error } = await getReconMetrics(30);
+  const { data, error } = await getReconMetrics(30, selectedStoreId());
   if (error || !data) {
     app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="form-msg err">${esc(error?.message || 'Could not load shop time.')}</p></div>`;
     return;
@@ -1010,7 +1081,7 @@ async function renderMetrics(app) {
       <h2>Time in each stage</h2>
       ${bars.map((s) => `
         <div class="bar-row">
-          <div class="bar-name">${esc(s.stage)}</div>
+          <div class="bar-name">${esc(stl(s.stage))}</div>
           <div class="bar-val">${esc(s.label)}</div>
           <div class="bar-track"><div class="bar-fill" style="width:${s.width}%"></div></div>
         </div>`).join('')}
@@ -1024,16 +1095,16 @@ async function renderMetrics(app) {
     </div>`;
 }
 
-async function renderWorksheet(app, stock) {
+async function renderWorksheet(app, stock, forStore = null) {
   document.body.classList.add('sheet');
   app.innerHTML = '<div class="sheet-toolbar"><a class="back" href="#/recon">← Recon board</a></div><div class="card"><p class="hint">Loading…</p></div>';
-  const { data: v, error } = await getReconVehicle(stock);
+  const { data: v, error } = await getReconVehicle(stock, forStore?.id ?? null, selectedStoreId());
   if (error || !v) {
     document.body.classList.remove('sheet');
     app.innerHTML = `<a class="back" href="#/recon">← Recon board</a><div class="card"><p class="${error ? 'form-msg err' : 'hint'}">${esc(error?.message || `Stock ${stock} is not on the recon board.`)}</p></div>`;
     return;
   }
-  const back = `#/recon/vehicle/${encodeURIComponent(v.stock)}`;
+  const back = vlink(v);
   const { data, error: wErr } = await listSalesWork(v.id);
   if (wErr) {
     document.body.classList.remove('sheet');
@@ -1050,10 +1121,10 @@ async function renderWorksheet(app, stock) {
       <div class="sheet-brand">
         <img src="assets/bayside-wordmark@2x.png" width="129" height="56" alt="Bayside">
         <div class="sheet-addr">
-          <strong>Bayside Chrysler Dodge Jeep Ram</strong><br>
-          16045 James Madison Pkwy<br>
-          King George, VA 22485<br>
-          (540) 775-2277
+          <strong>Bayside Auto Group</strong><br>
+          ${storeOf(v) ? `${esc(storeOf(v).name)}<br>` : ''}
+          ${storeAddressLines(storeOf(v)).map((l) => `${esc(l)}<br>`).join('')}
+          ${storeOf(v)?.phone ? esc(storeOf(v).phone) : ''}
         </div>
       </div>
       <h1>Work completed on this vehicle</h1>

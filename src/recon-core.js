@@ -444,3 +444,54 @@ export function workTotalsByVehicle(rows) {
   return new Map([...groups].map(([id, list]) => [id, workTotals(list)]));
 }
 
+// ---- Stores -----------------------------------------------------------------------------
+// Every store uses the same internal stages. Only the label changes: "CDJR Shop" reads
+// "<store short name> Shop". With no store (the admin All stores view) it reads "Shop".
+export function stageLabel(stage, store) {
+  const short = store?.short_name;
+  if (stage === 'CDJR Shop') return short ? `${short} Shop` : 'Shop';
+  if (stage === 'CDJR Shop Approved') return short ? `${short} Shop Approved` : 'Shop Approved';
+  return stage;
+}
+
+// Same swap inside a sentence ("Move to CDJR Shop", "...in CDJR Shop Approved").
+export function storeText(text, store) {
+  const short = store?.short_name;
+  return String(text ?? '').replace(/CDJR Shop/g, short ? `${short} Shop` : 'Shop');
+}
+
+const DEFAULT_STORE_CODE = 'cdjr-va';
+
+// Link to a vehicle. Stock numbers repeat across stores, so every store but the default
+// one carries ?store=<code>. Old CDJR VA links keep working unchanged.
+export function vehicleHash(v, stores, suffix = '') {
+  const store = (stores || []).find((s) => s.id === v?.store_id);
+  const base = `#/recon/vehicle/${encodeURIComponent(v?.stock ?? '')}${suffix}`;
+  return store && store.code !== DEFAULT_STORE_CODE ? `${base}?store=${encodeURIComponent(store.code)}` : base;
+}
+
+// Which store the recon section shows. A saved choice wins when the user still has it;
+// "all" is for admins with more than one store; otherwise the first store they can see.
+export function resolveStoreChoice(stores, saved, isAdmin) {
+  const list = stores || [];
+  if (saved === 'all' && isAdmin && list.length > 1) return 'all';
+  if (list.some((s) => s.code === saved)) return saved;
+  return list[0]?.code || '';
+}
+
+// Options for the switcher: the user's stores, plus All stores for admins.
+export function storeOptions(stores, isAdmin) {
+  const opts = (stores || []).map((s) => ({ value: s.code, label: s.short_name || s.name }));
+  if (isAdmin && opts.length > 1) opts.push({ value: 'all', label: 'All stores' });
+  return opts;
+}
+
+export function inStore(v, storeId) {
+  return storeId == null || v?.store_id === storeId;
+}
+
+// Work sheet header lines for a store (address lines come from one text field).
+export function storeAddressLines(store) {
+  return String(store?.address || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+}
+
