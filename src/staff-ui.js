@@ -29,6 +29,7 @@ import {
 } from './staff.js';
 import { ROLES, rolesForProfile, normalizeMobile, isValidMobile } from './recon-core.js';
 import { listStores } from './recon.js';
+import { displayName, filterUsers, userFlags } from './admin-users.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js';
 import { customQuoteHash } from './custom-vehicle.js';
@@ -540,20 +541,39 @@ export async function renderAdmin(app) {
     return;
   }
   app.innerHTML = `
+    <div id="admin-root">
     <a class="back" href="#/staff">← My quotes</a>
     <h1>Admin</h1>
-    <div class="card">
-      <h2>Pending requests</h2>
+    <details class="card adm-section" id="ad-pending-wrap">
+      <summary><strong>Pending requests</strong> <span class="badge" id="ad-pending-count"></span></summary>
       <div id="ad-pending"><p class="hint">Loading…</p></div>
-    </div>
+    </details>
     <div class="card">
-      <h2>Staff</h2>
-      <p class="hint">Shop stage emails go to Shop users when a vehicle enters CDJR Shop or CDJR Shop Approved. Admins are not included in those emails unless their Shop stage box is on. Approval request emails go to Approvers and Admins when a vehicle enters Pending Approval.</p>
+      <h2>Users</h2>
+      <p class="hint">Click a user to change roles, stores, and alerts. Shop stage emails go to Shop users when a vehicle enters CDJR Shop or CDJR Shop Approved. Admins are not included in those emails unless their Shop stage box is on. Approval request emails go to Approvers and Admins when a vehicle enters Pending Approval.</p>
+      <div class="adm-tools">
+        <input class="search" id="ad-search" type="search" placeholder="Search name or email" aria-label="Search users by name or email" autocomplete="off">
+        <select id="ad-role" aria-label="Filter by role"><option value="">All roles</option>${ROLES.map((r) => `<option value="${r.id}">${r.label}</option>`).join('')}<option value="none">No role</option></select>
+        <select id="ad-store" aria-label="Filter by store"><option value="">All stores</option><option value="none">No store assigned</option></select>
+        <select id="ad-status" aria-label="Filter by status"><option value="">All statuses</option><option value="approved">Approved</option><option value="pending">Pending</option><option value="denied">Deactivated</option></select>
+      </div>
+      <p class="hint" id="ad-count" role="status"></p>
       <div id="ad-staff"></div>
     </div>
-    <div class="card">
-      <h2>All quotes</h2>
-      <div id="ad-quotes"></div>
+    <details class="card adm-section">
+      <summary><strong>All quotes</strong> <span class="badge" id="ad-quotes-count"></span></summary>
+      <div id="ad-quotes"><p class="hint">Loading…</p></div>
+    </details>
+    </div>
+    <div class="adm-drawer" id="adm-drawer" hidden>
+      <div class="adm-backdrop" data-close></div>
+      <div class="adm-panel" role="dialog" aria-modal="true" aria-labelledby="adm-panel-title" tabindex="-1">
+        <div class="adm-panel-head">
+          <div><h2 id="adm-panel-title"></h2><div class="meta" id="adm-panel-sub"></div></div>
+          <button class="btn small" type="button" data-close>Close</button>
+        </div>
+        <div id="adm-panel-body"></div>
+      </div>
     </div>`;
 
   const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: carriers, error: cErr }, { data: storeList, error: sErr }, { data: storeRows, error: usErr }] = await Promise.all([
@@ -565,6 +585,7 @@ export async function renderAdmin(app) {
     listStores(),
     adminListUserStores(),
   ]);
+  const root = document.getElementById('admin-root');
   const pendingEl = document.getElementById('ad-pending');
   const staffEl = document.getElementById('ad-staff');
   const quotesEl = document.getElementById('ad-quotes');
@@ -573,6 +594,7 @@ export async function renderAdmin(app) {
     return;
   }
   const pending = profiles.filter((r) => r.status === 'pending');
+  document.getElementById('ad-pending-count').textContent = pending.length ? String(pending.length) : '';
   pendingEl.innerHTML = pending.length ? pending.map((r) => `
     <article class="qrow">
       <div><strong>${esc(r.full_name)}</strong><div class="meta">${esc(r.email)}${r.phone ? ' · ' + esc(r.phone) : ''} · requested ${esc(formatSavedDate(r.created_at))}</div></div>
@@ -583,38 +605,128 @@ export async function renderAdmin(app) {
     </article>`).join('') : '<p class="hint">No pending requests.</p>';
 
   const myId = currentProfile()?.id;
+  const stores = storeList || [];
+  const storeName = (id) => stores.find((s) => String(s.id) === String(id))?.short_name || stores.find((s) => String(s.id) === String(id))?.name || '';
+  // Local copies so the list and panel reflect saves without reloading the page.
+  const roles = [...(roleRows || [])];
+  const userStores = [...(storeRows || [])];
+  const prefs = [...(prefRows || [])];
+  const rows = () => profiles.map((p) => ({
+    ...p,
+    roles: rolesForProfile(p, roles),
+    storeIds: userStores.filter((s) => s.user_id === p.id).map((s) => s.store_id),
+  }));
+  const prefFor = (r) => prefs.find((row) => row.user_id === r.id)
+    || { shop_stage: r.roles.includes('shop'), approval_request: r.roles.includes('approver') || r.role === 'admin' };
+
+  const storeSel = document.getElementById('ad-store');
+  storeSel.insertAdjacentHTML('beforeend', stores.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join(''));
+  const filters = { text: '', role: '', store: '', status: '' };
+  const loadErr = rErr || nErr || sErr || usErr;
+
+  function chips(r) {
+    const roleChips = r.roles.map((id) => `<span class="badge role">${esc(ROLES.find((x) => x.id === id)?.label || id)}</span>`).join('');
+    const storeChips = r.roles.includes('admin')
+      ? '<span class="badge store">All stores</span>'
+      : r.storeIds.map((id) => `<span class="badge store">${esc(storeName(id))}</span>`).join('');
+    const flags = userFlags(r).map((f) => `<span class="badge warn">${esc(f)}</span>`).join('');
+    return `${roleChips}${storeChips}${flags}`;
+  }
+
+  function drawList() {
+    const list = filterUsers(rows(), filters);
+    document.getElementById('ad-count').textContent = `${list.length} of ${profiles.length} ${profiles.length === 1 ? 'user' : 'users'}`;
+    staffEl.innerHTML = (loadErr ? `<p class="form-msg err">${esc(errText(loadErr))}</p>` : '') + (list.length ? `
+      <ul class="adm-list">${list.map((r) => `
+        <li><button type="button" class="adm-user" data-user="${esc(r.id)}">
+          <span class="adm-user-main"><strong>${esc(displayName(r))}</strong>${r.full_name && r.email ? `<span class="meta">${esc(r.email)}</span>` : ''}</span>
+          <span class="adm-user-chips">${chips(r)}</span>
+          <span class="adm-user-go" aria-hidden="true">›</span>
+        </button></li>`).join('')}</ul>` : '<p class="hint">No users match.</p>');
+  }
+  drawList();
+
+  document.getElementById('ad-search').addEventListener('input', (e) => { filters.text = e.target.value; drawList(); });
+  document.getElementById('ad-role').addEventListener('change', (e) => { filters.role = e.target.value; drawList(); });
+  storeSel.addEventListener('change', (e) => { filters.store = e.target.value; drawList(); });
+  document.getElementById('ad-status').addEventListener('change', (e) => { filters.status = e.target.value; drawList(); });
+
+  // ---- User panel (drawer; full-screen sheet on phones) --------------------------------
+  const drawer = document.getElementById('adm-drawer');
+  const panel = drawer.querySelector('.adm-panel');
+  const body = document.getElementById('adm-panel-body');
+  let openId = null;
+  let opener = null;
+
   // Roles are global; store access is separate. Admins see every store, so they get no boxes.
   const storeBoxes = (r) => {
     if (r.role === 'admin') return '<p class="hint roles">Stores: Admin sees every store.</p>';
-    const mine = (storeRows || []).filter((s) => s.user_id === r.id).map((s) => s.store_id);
     return `<fieldset class="roles" data-stores-for="${esc(r.id)}">
         <legend class="hint">Stores (what this person can see in Recon)</legend>
-        ${(storeList || []).map((s) => `<label class="role-box"><input type="checkbox" data-store="${s.id}"${mine.includes(s.id) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}
+        ${stores.map((s) => `<label class="role-box"><input type="checkbox" data-store="${s.id}"${r.storeIds.includes(s.id) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}
         <span class="roles-msg hint" role="status"></span>
       </fieldset>`;
   };
-  const roleBoxes = (r) => {
-    if (r.status !== 'approved') return '';
-    const have = rolesForProfile(r, roleRows);
-    const pref = (prefRows || []).find((row) => row.user_id === r.id) || { shop_stage: have.includes('shop'), approval_request: have.includes('approver') || r.role === 'admin' };
-    return `<fieldset class="roles" data-roles-for="${esc(r.id)}">
+  function panelHtml(r) {
+    const pref = prefFor(r);
+    const statusText = r.status === 'approved' ? 'Approved' : r.status === 'pending' ? 'Pending approval' : 'Deactivated';
+    return `
+      <p class="ad-status"><span class="badge ${r.status === 'approved' ? 'cert' : 'warn'}">${esc(statusText)}</span></p>
+      ${r.status === 'pending' ? `
+      <div class="qactions">
+        <button class="btn small primary" type="button" data-approve="${esc(r.id)}">Approve</button>
+        <button class="btn small danger" type="button" data-deny="${esc(r.id)}">Deny</button>
+      </div>` : ''}
+      ${r.status === 'approved' ? `
+      <fieldset class="roles" data-roles-for="${esc(r.id)}">
         <legend class="hint">Recon access (Admin includes Shop and Approver)</legend>
-        ${ROLES.map((role) => `<label class="role-box"><input type="checkbox" data-role="${role.id}"${have.includes(role.id) ? ' checked' : ''}${role.id === 'admin' && r.id === myId ? ' disabled title="You cannot remove your own Admin role."' : ''}> ${role.label}</label>`).join('')}
+        ${ROLES.map((role) => `<label class="role-box"><input type="checkbox" data-role="${role.id}"${r.roles.includes(role.id) ? ' checked' : ''}${role.id === 'admin' && r.id === myId ? ' disabled title="You cannot remove your own Admin role."' : ''}> ${role.label}</label>`).join('')}
         <span class="roles-msg hint" role="status"></span>
       </fieldset>
       ${storeBoxes(r)}
       ${notifyBoxes(r.id, pref)}
-      ${textPrefsForm(r.id, pref, carriers || [])}`;
-  };
-  staffEl.innerHTML = ((rErr || nErr || sErr || usErr) ? `<p class="form-msg err">${esc(errText(rErr || nErr || sErr || usErr))}</p>` : '') + profiles.map((r) => `
-    <article class="qrow">
-      <div><strong>${esc(r.full_name)}</strong><div class="meta">${esc(r.email)} · ${esc(r.role)} · ${esc(r.status)}</div>${roleBoxes(r)}</div>
-      <div class="qactions">
-        ${r.status === 'approved' && r.role !== 'admin' ? `<button class="btn small danger" type="button" data-off="${esc(r.id)}">Deactivate</button>` : ''}
-      </div>
-    </article>`).join('') || '<p class="hint">No staff yet.</p>';
+      ${textPrefsForm(r.id, pref, carriers || [])}` : ''}
+      ${r.status === 'approved' && r.role !== 'admin' ? `
+      <div class="qactions adm-danger">
+        <button class="btn small danger" type="button" data-off="${esc(r.id)}">Deactivate</button>
+      </div>` : ''}`;
+  }
+  function drawPanel() {
+    const r = rows().find((x) => x.id === openId);
+    if (!r) return;
+    document.getElementById('adm-panel-title').textContent = displayName(r);
+    document.getElementById('adm-panel-sub').textContent = r.full_name && r.email ? r.email : '';
+    body.innerHTML = panelHtml(r);
+  }
+  function openPanel(id, from) {
+    openId = id;
+    opener = from || null;
+    drawPanel();
+    drawer.hidden = false;
+    document.body.classList.add('adm-lock');
+    panel.focus();
+  }
+  function closePanel() {
+    if (drawer.hidden) return;
+    if (openId) rememberPanelPrefs();
+    drawer.hidden = true;
+    openId = null;
+    document.body.classList.remove('adm-lock');
+    drawList();
+    if (opener && document.contains(opener)) opener.focus();
+    opener = null;
+  }
+  drawer.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closePanel(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !drawer.hidden && document.contains(drawer)) closePanel();
+  });
+  staffEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-user]');
+    if (b) openPanel(b.dataset.user, b);
+  });
 
-  staffEl.addEventListener('change', async (e) => {
+  // Same save behavior as before: each change saves right away through the same RPCs.
+  body.addEventListener('change', async (e) => {
     const sbox = e.target.closest('input[data-store]');
     if (sbox) {
       const swrap = sbox.closest('[data-stores-for]');
@@ -630,6 +742,9 @@ export async function renderAdmin(app) {
         smsg.textContent = errText(error, 'Could not save.');
       } else {
         smsg.textContent = 'Saved';
+        const uid = swrap.dataset.storesFor;
+        for (let i = userStores.length - 1; i >= 0; i -= 1) if (userStores[i].user_id === uid) userStores.splice(i, 1);
+        ids.forEach((id) => userStores.push({ user_id: uid, store_id: id }));
       }
       return;
     }
@@ -648,13 +763,51 @@ export async function renderAdmin(app) {
       msg.textContent = errText(error, 'Could not save.');
     } else {
       msg.textContent = 'Saved';
+      const uid = wrap.dataset.rolesFor;
+      for (let i = roles.length - 1; i >= 0; i -= 1) if (roles[i].user_id === uid) roles.splice(i, 1);
+      chosen.filter((c) => c !== 'admin').forEach((c) => roles.push({ user_id: uid, role: c }));
+      const prof = profiles.find((p) => p.id === uid);
+      if (prof) prof.role = chosen.includes('admin') ? 'admin' : 'staff';
+      // Redraw so the store boxes follow an Admin change, keeping the message.
+      rememberPanelPrefs();
+      drawPanel();
+      const again = body.querySelector('[data-roles-for] .roles-msg');
+      if (again) again.textContent = 'Saved';
     }
   });
-  bindNotifyToggles(staffEl);
-  bindTextPrefs(staffEl);
+  bindNotifyToggles(body);
+  bindTextPrefs(body);
+  // Keep the local prefs copy current so reopening the panel shows saved values.
+  // A failed save reverts its checkbox (or shows an error), so when the panel
+  // closes the fields on screen hold the saved values.
+  const rememberPanelPrefs = () => {
+    const nwrap = body.querySelector('[data-notify-for]');
+    if (nwrap) {
+      const boxes = [...nwrap.querySelectorAll('input[data-notify]')];
+      rememberPrefs(nwrap.dataset.notifyFor, {
+        shop_stage: boxes.find((b) => b.dataset.notify === 'shop_stage')?.checked === true,
+        approval_request: boxes.find((b) => b.dataset.notify === 'approval_request')?.checked === true,
+      });
+    }
+    const form = body.querySelector('form[data-text-for]');
+    const tmsg = form?.querySelector('.roles-msg')?.textContent || '';
+    if (form && tmsg === 'Saved') {
+      rememberPrefs(form.dataset.textFor, {
+        mobile_phone: normalizeMobile(form.elements.phone?.value || '') || null,
+        sms_carrier: form.elements.carrier?.value || null,
+        text_alerts: form.elements.text_alerts?.checked === true,
+      });
+    }
+  };
+  const rememberPrefs = (uid, patch) => {
+    const row = prefs.find((x) => x.user_id === uid);
+    if (row) Object.assign(row, patch);
+    else prefs.push({ user_id: uid, ...patch });
+  };
 
   if (qErr) quotesEl.innerHTML = `<p class="form-msg err">${esc(errText(qErr))}</p>`;
   else {
+    document.getElementById('ad-quotes-count').textContent = quotes.length ? String(quotes.length) : '';
     quotesEl.innerHTML = quotes.length ? quotes.map((row) => {
       const staff = profiles.find((p) => p.id === row.staff_id);
       return `<article class="qrow">
@@ -669,10 +822,9 @@ export async function renderAdmin(app) {
     }).join('') : '<p class="hint">No saved quotes yet.</p>';
   }
 
-  app.addEventListener('click', async (e) => {
+  root.addEventListener('click', async (e) => {
     const approve = e.target.closest('[data-approve]');
     const deny = e.target.closest('[data-deny]');
-    const off = e.target.closest('[data-off]');
     const copy = e.target.closest('[data-copy]');
     const qdel = e.target.closest('[data-qdel]');
     if (approve) {
@@ -681,11 +833,6 @@ export async function renderAdmin(app) {
     }
     if (deny) {
       const { error } = await adminSetStatus(deny.dataset.deny, 'denied');
-      if (error) alert(errText(error)); else location.reload();
-    }
-    if (off) {
-      if (!confirm('Deactivate this staff account? They will no longer be able to save quotes.')) return;
-      const { error } = await adminDeactivate(off.dataset.off);
       if (error) alert(errText(error)); else location.reload();
     }
     if (copy) {
@@ -699,5 +846,25 @@ export async function renderAdmin(app) {
       const { error } = await deleteQuote(qdel.dataset.qdel);
       if (error) alert(errText(error)); else location.reload();
     }
-  }, { once: false });
+  });
+  // Deactivate, and approve/deny for a pending user opened from the list.
+  drawer.addEventListener('click', async (e) => {
+    const off = e.target.closest('[data-off]');
+    if (off) {
+      if (!confirm('Deactivate this staff account? They will no longer be able to save quotes.')) return;
+      const { error } = await adminDeactivate(off.dataset.off);
+      if (error) alert(errText(error)); else location.reload();
+      return;
+    }
+    const approve = e.target.closest('[data-approve]');
+    const deny = e.target.closest('[data-deny]');
+    if (approve) {
+      const { error } = await adminSetStatus(approve.dataset.approve, 'approved');
+      if (error) alert(errText(error)); else location.reload();
+    }
+    if (deny) {
+      const { error } = await adminSetStatus(deny.dataset.deny, 'denied');
+      if (error) alert(errText(error)); else location.reload();
+    }
+  });
 }
