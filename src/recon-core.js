@@ -257,6 +257,10 @@ export function describeEvent(e) {
       return 'Left the vAuto inventory';
     case 'restore':
       return who ? `${who} restored this vehicle` : 'Back in the vAuto inventory';
+    case 'line_added':
+      return `Line added by ${who || 'Shop'}`;
+    case 'approval_resent':
+      return `Approval request re-sent by ${who || 'Shop'}`;
     default:
       return e.event_type;
   }

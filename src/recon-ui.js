@@ -9,7 +9,7 @@ import {
   getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
   listArchivedVehicles, listVehicleQuotes, restoreReconVehicle, returnFromWholesale,
   listItemNotes, addItemNote, getMetricsStart, setMetricsStart,
-  decideAllItems, completeAllItems, listItemCostRows,
+  decideAllItems, completeAllItems, listItemCostRows, sendApprovalRequest,
 } from './recon.js';
 import { vehiclePhotoHtml } from './inventory.js';
 import {
@@ -87,6 +87,13 @@ function noteThread(notes, itemId, canAdd) {
     </form>` : '';
   if (!thread && !form) return '';
   return `<div class="item-notes">${thread}${form}</div>`;
+}
+
+// A line Shop added after the vehicle left CDJR Shop. Pending ones not sent yet say so.
+function addedLaterBadge(it) {
+  if (!it?.added_later) return '';
+  const unsent = it.status === 'pending' && !it.approval_sent_at;
+  return `<span class="badge later">Added later · ${esc(formatStamp(it.created_at))}${unsent ? ' · not sent yet' : ''}</span>`;
 }
 
 function canAddNotes() {
@@ -478,7 +485,7 @@ async function renderVehicle(app, stock, getInventory, forStore = null) {
     const completable = canShop() && stage === 'CDJR Shop Approved' && it.status === 'approved';
     return `<div class="item">
       <div class="item-top"><div class="item-name">${esc(it.description)}</div><div class="item-cost">${esc(formatMoney(itemTotal(it)))}</div></div>
-      <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div>
+      <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span>${addedLaterBadge(it)}</div>
       ${stampLines(it)}
       ${noteThread(state.notes, it.id, canAddNotes())}
       ${editable ? `<div class="qactions line-actions">
@@ -501,6 +508,11 @@ async function renderVehicle(app, stock, getInventory, forStore = null) {
     act.label = sl(act.label, v);
     act.hint = sl(act.hint, v);
     const inShop = !archived && !isWholesale && v.stage === 'CDJR Shop';
+    const canAddLine = !archived && !isWholesale && canShop();
+    const unsentLater = !archived && !isWholesale && v.stage !== 'CDJR Shop'
+      && state.items.some((it) => it.status === 'pending' && !it.approval_sent_at);
+    const latePendingSent = !archived && !isWholesale && v.stage !== 'Pending Approval'
+      && state.items.some((it) => it.status === 'pending' && it.approval_sent_at);
 
     const entered = new Map();
     for (const e of [...state.events].reverse()) if (e.to_stage && !entered.has(e.to_stage)) entered.set(e.to_stage, e.created_at);
@@ -527,7 +539,7 @@ async function renderVehicle(app, stock, getInventory, forStore = null) {
       <div class="card">
         <h2>Work items</h2>
         ${inShop ? message : ''}
-        ${inShop && canShop() ? `
+        ${canAddLine ? `
           <a class="btn rc-wide" href="${vlink(v, '/saved')}">Add from saved items</a>
           <details class="rc-add-line">
             <summary>Add a line</summary>
@@ -538,7 +550,12 @@ async function renderVehicle(app, stock, getInventory, forStore = null) {
           </details>` : ''}
         ${state.items.length ? state.items.map((it) => itemRow(it, v.stage)).join('') : '<p class="hint">No work items yet.</p>'}
         ${totalsBlock(state.items)}
-        ${!archived && !isWholesale && v.stage === 'Pending Approval' && canApprove() && state.items.some((it) => it.status === 'pending') ? `
+        ${unsentLater && canShop() ? `
+          <div class="bulk-actions">
+            <button class="btn primary" type="button" data-act="send-approval">Send approval request</button>
+            <p class="hint">Sends one request to the approvers for every new line that has not been sent yet. The vehicle stays in ${esc(stl(v.stage, v))}.</p>
+          </div>` : ''}
+        ${(!archived && !isWholesale && v.stage === 'Pending Approval' || latePendingSent) && canApprove() && state.items.some((it) => it.status === 'pending') ? `
           <div class="bulk-actions">
             <button class="btn primary" type="button" data-act="approve-all">Approve all</button>
             <button class="btn danger" type="button" data-act="decline-all">Decline all</button>
@@ -687,6 +704,14 @@ async function renderVehicle(app, stock, getInventory, forStore = null) {
       state.msg = 'All approved lines marked completed.';
       return load();
     }
+    if (act === 'send-approval') {
+      const n = state.items.filter((it) => it.status === 'pending' && !it.approval_sent_at).length;
+      if (!confirm(`Send one approval request to the approvers for ${n} new ${n === 1 ? 'line' : 'lines'}? The vehicle stays in its current stage.`)) { btn.disabled = false; return; }
+      const { error } = await sendApprovalRequest(state.v.id);
+      if (error) return fail(error, 'Could not send the approval request.');
+      state.msg = 'Approval request sent.';
+      return load();
+    }
     if (act === 'restore') {
       if (!confirm('Restore this vehicle to the recon board? History, work, and quotes stay with it.')) { btn.disabled = false; return; }
       const { error } = await restoreReconVehicle(state.v.id);
@@ -817,7 +842,7 @@ async function renderSavedItems(app, stock, getInventory, forStore = null) {
     return;
   }
   const state = { list: data || [], text: '', editingId: null, msg: '', err: '' };
-  const canAdd = Boolean(vehicle) && vehicle.stage === 'CDJR Shop' && canShop();
+  const canAdd = Boolean(vehicle) && !isArchived(vehicle) && vehicle.exit_outcome !== 'wholesale' && canShop();
   const backHref = vehicle ? vlink(vehicle) : '#/recon';
 
   function listHtml() {
@@ -849,7 +874,7 @@ async function renderSavedItems(app, stock, getInventory, forStore = null) {
         <h1>${vehicle ? 'Add from saved items' : 'Saved items'}</h1>
         <div class="staff-user"><span>${esc(currentProfile()?.full_name || '')}</span>${roleLine() ? ` · <span>${esc(roleLine())}</span>` : ''}</div>
         <p class="hint">${vehicle
-          ? (canAdd ? 'Choose a template to copy onto this ticket. You can edit it after adding.' : `Line items can only be added while the vehicle is in ${stl('CDJR Shop', vehicle)}.`)
+          ? (canAdd ? 'Choose a template to copy onto this ticket. You can edit it after adding.' : 'This vehicle has left the recon process, so lines cannot be added to it.')
           : 'Reusable lines that Shop can copy onto any ticket.'}</p>
         <input class="search" id="sv-search" type="search" placeholder="Search saved items" aria-label="Search saved items" autocomplete="off" value="${esc(state.text)}">
         ${message}
@@ -966,7 +991,7 @@ async function renderApprovals(app, getInventory) {
         <div class="item-name">${esc(it.description)}</div>
         <div class="item-costs"><span>Parts ${esc(formatMoney(it.parts_cost))}</span><span>Labor ${esc(formatMoney(it.labor_cost))}</span><strong>Total ${esc(formatMoney(itemTotal(it)))}</strong></div>
       </div>
-      <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span></div>
+      <div class="item-flags"><span class="badge ${it.kind === 'required' ? 'required' : 'recommended'}">${esc(kindLabel(it.kind))}</span><span class="badge ${esc(it.status)}">${esc(statusLabel(it.status))}</span>${addedLaterBadge(it)}</div>
       ${d ? `<div class="item-who">${esc(who)} ${d.decision === 'approved' ? 'approved' : 'declined'} this item · ${esc(formatStamp(d.decided_at))}${d.notes ? ` · “${esc(d.notes)}”` : ''}</div>` : ''}
       ${noteThread(queueNotes, it.id, true)}
       ${it.status === 'pending' ? `
@@ -992,7 +1017,7 @@ async function renderApprovals(app, getInventory) {
           return `<div class="card" data-vehicle="${esc(q.vehicle.id)}">
             <div class="req-head">
               <div class="veh">${esc(vehicleTitle(q.vehicle))}${storeBadge(q.vehicle)}</div>
-              <div class="meta">Stock ${esc(q.vehicle.stock)} · Requested by ${esc(q.request.requested_by_name || 'Shop')}, ${esc(formatStamp(q.request.requested_at))} · ${esc(timeInStage(q.vehicle, now, queueStart))} in stage</div>
+              <div class="meta">Stock ${esc(q.vehicle.stock)} · Requested by ${esc(q.request.requested_by_name || 'Shop')}, ${esc(formatStamp(q.request.requested_at))} · ${esc(timeInStage(q.vehicle, now, queueStart))} in stage${q.vehicle.stage !== 'Pending Approval' ? ` · <span class="badge later">Added later · vehicle stays in ${esc(stl(q.vehicle.stage, q.vehicle))}</span>` : ''}</div>
               <a class="btn small" href="${vlink(q.vehicle)}">Open vehicle</a>
             </div>
             ${q.items.map(lineHtml).join('')}

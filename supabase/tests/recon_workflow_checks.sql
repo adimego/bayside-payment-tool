@@ -95,7 +95,7 @@ begin
   -- Line items: who may add, and when ------------------------------------------------
   insert into res (label, expect, outcome) values
     ('Shop moves w1 to CDJR Shop', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', w1, 'CDJR Shop'))),
-    ('Cannot add a line while the vehicle is in New Arrival', 'ERR 23514', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,1,1)', w3, 'Early line', 'required'))),
+    ('Shop can add a line while the vehicle is in New Arrival (lines added later)', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,1,1)', w3, 'Early line', 'required'))),
     ('Sales cannot add a line', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_add_item(%L,%L,%L,1,1)', w1, 'x', 'required'))),
     ('Approver cannot add a line', 'ERR 42501', pg_temp.try('authenticated', ub, format('select public.recon_add_item(%L,%L,%L,1,1)', w1, 'x', 'required'))),
     ('User with no role cannot add a line', 'ERR 42501', pg_temp.try('authenticated', ud, format('select public.recon_add_item(%L,%L,%L,1,1)', w1, 'x', 'required'))),
@@ -104,6 +104,9 @@ begin
     ('Negative cost is rejected', 'ERR', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,-5,1)', w1, 'Bad', 'required'))),
     ('Unknown kind is rejected', 'ERR', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,1,1)', w1, 'Bad', 'urgent'))),
     ('Cannot request approval with no lines', 'ERR 23514', pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', w1, 'Pending Approval')));
+  -- Undo the early line (and its fresh request) so the later w3 checks see the old state.
+  delete from public.recon_work_items where vehicle_id = w3 and description = 'Early line';
+  delete from public.recon_work_requests r where r.vehicle_id = w3 and not exists (select 1 from public.recon_work_items i where i.request_id = r.id);
   payload := pg_temp.notify_last('CDJR Shop');
   insert into res (label, expect, outcome) values
     ('Moving to CDJR Shop queues exactly one Shop email', '1', (pg_temp.notify_count('CDJR Shop') - q_shop)::text),
@@ -181,13 +184,15 @@ begin
 
   -- Locked once pending -----------------------------------------------------------------
   insert into res (label, expect, outcome) values
-    ('Cannot add a line while Pending Approval', 'ERR 23514', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,1,1)', w1, 'Late', 'required'))),
+    ('Shop can add a line while Pending Approval (lines added later)', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,1,1)', w1, 'Late', 'required'))),
     ('Cannot edit a line while Pending Approval', 'ERR 23514', pg_temp.try('authenticated', ua, format('select public.recon_update_item(%L,%L,%L,1,1)', ia, 'x', 'required'))),
     ('Cannot remove a line while Pending Approval', 'ERR 23514', pg_temp.try('authenticated', ua, format('select public.recon_remove_item(%L)', ia))),
     ('Shop cannot approve', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_decide_item(%L,%L)', ia, 'approved'))),
     ('Sales cannot approve', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_decide_item(%L,%L)', ia, 'approved'))),
     ('Sales cannot read costs on a pending vehicle', '0', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_work_items')),
     ('Sales sees no lines through the safe path while pending', '0', pg_temp.val('authenticated', uc, format('select count(*) from public.recon_vehicle_work(%L)', w1)));
+  -- Undo the late line so the later w1 checks see the old state.
+  delete from public.recon_work_items where vehicle_id = w1 and description = 'Late';
 
   -- Approver decisions ----------------------------------------------------------------------
   insert into res (label, expect, outcome) values

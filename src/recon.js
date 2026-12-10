@@ -57,7 +57,7 @@ export async function listVehicleEvents(vehicleId) {
 export async function listVehicleItems(vehicleId) {
   return supabase
     .from('recon_work_items')
-    .select('id, description, kind, parts_cost, labor_cost, status, created_at, completed_at, completed_by_name')
+    .select('id, description, kind, parts_cost, labor_cost, status, created_at, completed_at, completed_by_name, added_later, approval_sent_at')
     .eq('vehicle_id', vehicleId)
     .order('created_at', { ascending: true });
 }
@@ -157,6 +157,35 @@ export async function listApprovalQueue(storeId = null) {
   const vRes = await vq.order('stage_entered_at', { ascending: true });
   if (vRes.error) return { error: vRes.error };
   const vehicles = vRes.data || [];
+  // Vehicles in another stage with lines added later that were sent for approval.
+  const lateRes = await supabase
+    .from('recon_work_items')
+    .select('vehicle_id, request_id')
+    .eq('status', 'pending')
+    .not('approval_sent_at', 'is', null);
+  if (lateRes.error) return { error: lateRes.error };
+  const lateReqIds = [...new Set((lateRes.data || []).map((r) => r.request_id))];
+  let openReqIds = new Set();
+  if (lateReqIds.length) {
+    const oRes = await supabase.from('recon_work_requests').select('id').eq('status', 'open').in('id', lateReqIds);
+    if (oRes.error) return { error: oRes.error };
+    openReqIds = new Set((oRes.data || []).map((r) => r.id));
+  }
+  const seen = new Set(vehicles.map((v) => v.id));
+  const lateIds = [...new Set((lateRes.data || []).filter((r) => openReqIds.has(r.request_id)).map((r) => r.vehicle_id))].filter((id) => !seen.has(id));
+  if (lateIds.length) {
+    let lq = supabase
+      .from('recon_vehicles')
+      .select(VEHICLE_COLS)
+      .in('id', lateIds)
+      .neq('stage', 'Pending Approval')
+      .is('archived_at', null)
+      .is('exit_outcome', null);
+    if (storeId) lq = lq.eq('store_id', storeId);
+    const lRes = await lq;
+    if (lRes.error) return { error: lRes.error };
+    vehicles.push(...(lRes.data || []));
+  }
   if (!vehicles.length) return { vehicles, requests: [], items: [], approvals: [] };
   const ids = vehicles.map((v) => v.id);
   const rRes = await supabase
@@ -169,7 +198,7 @@ export async function listApprovalQueue(storeId = null) {
   if (!reqIds.length) return { vehicles, requests: [], items: [], approvals: [] };
   const [iRes, aRes, allRes] = await Promise.all([
     supabase.from('recon_work_items')
-      .select('id, vehicle_id, request_id, description, kind, parts_cost, labor_cost, status, created_at')
+      .select('id, vehicle_id, request_id, description, kind, parts_cost, labor_cost, status, created_at, added_later, approval_sent_at')
       .in('request_id', reqIds),
     supabase.from('recon_approvals')
       .select('item_id, decision, decided_by, decided_by_name, decided_at, notes')
@@ -240,6 +269,12 @@ export async function getMetricsStart() {
 
 export async function setMetricsStart(start) {
   return supabase.rpc('recon_set_metrics_start', { p_start: start });
+}
+
+// Shop and Admin: one approval request for every pending line not sent yet. The vehicle
+// stays in its stage. The server stamps who and when and sends the approver alert.
+export async function sendApprovalRequest(vehicleId) {
+  return supabase.rpc('recon_send_approval_request', { p_vehicle: vehicleId });
 }
 
 export async function decideAllItems(vehicleId, decision, notes) {
