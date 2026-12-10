@@ -212,6 +212,12 @@ export async function listVehicleQuotes(vehicleId) {
   return supabase.rpc('recon_vehicle_quotes', { p_vehicle: vehicleId });
 }
 
+// Approvers and Admins put a Wholesale vehicle back into the recon process. The reason is
+// required and recorded in the history with the person and time, stamped by the server.
+export async function returnFromWholesale(vehicleId, reason) {
+  return supabase.rpc('recon_return_from_wholesale', { p_vehicle: vehicleId, p_reason: reason });
+}
+
 export async function restoreReconVehicle(vehicleId) {
   return supabase.rpc('recon_restore_vehicle', { p_vehicle: vehicleId });
 }

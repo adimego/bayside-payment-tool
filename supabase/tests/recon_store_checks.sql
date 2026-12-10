@@ -244,6 +244,31 @@ begin
     ('Store 3 units stay in store 3 after the CDJR VA sync', '22', (select count(*)::text from public.recon_vehicles where store_id = 3)),
     ('The CDJR VA sync leaves Ford vehicles alone', 'true', (select bool_and(archived_at is null) from public.recon_vehicles where store_id = 2)::text);
 
+  -- Wholesale is sticky -------------------------------------------------------------------
+  -- vf2 (FORD-2) is Wholesale. Put it in the Ford feed and sync Ford twice.
+  perform set_config('request.jwt.claims', '', true);
+  perform pg_temp.try_owner(null, $q$update public.recon_vehicles set source = 'vauto' where store_id = 2$q$);
+  select jsonb_build_object('vehicles', jsonb_agg(jsonb_build_object('stock', stk, 'condition', 'Used')))
+    into feed from (select 'FORD-2' as stk union all select 'FSYNC-' || g from generate_series(1, 21) g) x;
+  m := private.sync_recon_from_json(feed, 'vauto', 20, 2);
+  m := private.sync_recon_from_json(feed, 'vauto', 20, 2);
+  insert into res (label, expect, outcome) values
+    ('The sync leaves a Wholesale vehicle Wholesale even when it is in the feed', 'wholesale/true', (select coalesce(exit_outcome, 'none') || '/' || (archived_at is null) from public.recon_vehicles where id = vf2)),
+    ('The sync writes no restore event for the Wholesale vehicle', '0', (select count(*)::text from public.recon_stage_events where vehicle_id = vf2 and event_type = 'restore')),
+    ('The sync does not create a second record for the Wholesale stock in that store', '1', (select count(*)::text from public.recon_vehicles where store_id = 2 and stock = 'FORD-2'));
+
+  insert into res (label, expect, outcome) values
+    ('Shop cannot return a Wholesale vehicle to the process', 'ERR 42501', pg_temp.try('authenticated', ud, format('select public.recon_return_from_wholesale(%L, %L)', vf2, 'Back to retail'))),
+    ('Sales cannot return a Wholesale vehicle to the process', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_return_from_wholesale(%L, %L)', vf2, 'Back to retail'))),
+    ('Anonymous cannot return a Wholesale vehicle to the process', 'ERR 42501', pg_temp.try('anon', null, format('select public.recon_return_from_wholesale(%L, %L)', vf2, 'Back to retail'))),
+    ('A CDJR VA Approver cannot return a Ford Wholesale vehicle', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_return_from_wholesale(%L, %L)', vf2, 'Back to retail'))),
+    ('Returning from Wholesale needs a reason', 'ERR 22023', pg_temp.try('authenticated', ub, format('select public.recon_return_from_wholesale(%L, %L)', vf2, '   '))),
+    ('A Ford Approver returns the Wholesale vehicle with a reason', 'ok', pg_temp.try('authenticated', ub, format('select public.recon_return_from_wholesale(%L, %L)', vf2, 'Back to retail')));
+  insert into res (label, expect, outcome) values
+    ('The vehicle is back in the process in its last stage', 'true', (select (exit_outcome is null and archived_at is null and stage = (select from_stage from public.recon_stage_events where vehicle_id = vf2 and event_type = 'wholesale' order by id desc limit 1))::text from public.recon_vehicles where id = vf2)),
+    ('The return is recorded with who did it and the reason', '1', (select count(*)::text from public.recon_stage_events where vehicle_id = vf2 and event_type = 'restore' and actor_id = ub and note = 'Back in the recon process from Wholesale: Back to retail' and to_stage is null)),
+    ('Returning a vehicle that is not Wholesale is refused', 'ERR P0001', pg_temp.try('authenticated', adm, format('select public.recon_return_from_wholesale(%L, %L)', vf2, 'Again')));
+
   update res set pass = case
     when expect = 'ERR' then outcome like 'ERR%'
     when expect like 'ERR %' then outcome like expect || '%'

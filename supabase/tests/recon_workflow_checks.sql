@@ -407,12 +407,13 @@ begin
   )), 'vauto', 1);
 
   insert into res (label, expect, outcome) values
-    ('Sync restores an archived unit and a Wholesale unit that returned to the feed', '2', (sync ->> 'restored')),
+    ('Sync restores an archived unit that returned to the feed, but not a Wholesale unit', '1', (sync ->> 'restored')),
     ('Sync does not delete saved quotes when it archives or restores', qn::text, (select count(*)::text from public.quotes where slug like 'arquote-%')),
     ('The sold unit is back on the board after the sync restore', 'Frontline Ready/none', (select stage || '/' || coalesce(exit_outcome, 'none') from public.recon_vehicles where id = ar1)),
-    ('The Wholesale unit is back after the sync restore, with history kept', 'true', ((select exit_outcome is null and archived_at is null from public.recon_vehicles where id = ar2)
+    ('The Wholesale unit stays Wholesale when it is still in the feed, with history kept', 'true', ((select exit_outcome = 'wholesale' and archived_at is null from public.recon_vehicles where id = ar2)
       and exists (select 1 from public.recon_stage_events where vehicle_id = ar2 and event_type = 'wholesale')
-      and exists (select 1 from public.recon_stage_events where vehicle_id = ar2 and event_type = 'restore'))::text);
+      and not exists (select 1 from public.recon_stage_events where vehicle_id = ar2 and event_type = 'restore'))::text),
+    ('The sync does not add a second record for the Wholesale stock', '1', (select count(*)::text from public.recon_vehicles where stock = 'AR-WS'));
   -- A small test feed will not archive live units (the half-lot safety guard).
   -- Archive AR-FEED directly the same way the sync does, to prove nothing is deleted.
   update public.recon_vehicles set archived_at = now() where id = ar3;

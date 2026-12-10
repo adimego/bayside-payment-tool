@@ -7,7 +7,7 @@ import {
   listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
   markReconWholesale, listSavedItems, createSavedItem, updateSavedItem, deleteSavedItem, listApprovalQueue,
   getReconMetrics, adminMoveVehicle, listWholesaleVehicles,
-  listArchivedVehicles, listVehicleQuotes, restoreReconVehicle,
+  listArchivedVehicles, listVehicleQuotes, restoreReconVehicle, returnFromWholesale,
   listItemNotes, addItemNote, getMetricsStart, setMetricsStart,
   decideAllItems, completeAllItems, listItemCostRows,
 } from './recon.js';
@@ -269,7 +269,7 @@ async function renderBoard(app, getInventory) {
     const wholesaleHtml = (isAdmin() && wholesale.length && !searching)
       ? `<div class="card" id="rc-wholesale">
           <h2>Wholesale</h2>
-          <p class="hint">${wholesale.length} ${wholesale.length === 1 ? 'unit' : 'units'} left the recon process. Open one to move it back.</p>
+          <p class="hint">${wholesale.length} ${wholesale.length === 1 ? 'unit' : 'units'} left the recon process. Open one to put it back in the process.</p>
           <div class="rboard">${wholesale.map((v) => `
             <a class="rcard" href="${vlink(v)}">
               ${photoFor(v, invMap)}
@@ -600,11 +600,21 @@ async function renderVehicle(app, stock, getInventory, forStore = null) {
         ${nextCard}
         ${itemsCard}
         ${quotesCard}
-        ${archived && isAdmin() ? `
+        ${archived && !isWholesale && isAdmin() ? `
         <div class="card">
           <h2>Restore</h2>
           <p class="hint">Bring this vehicle back onto the recon board in ${esc(stl(v.stage, v))}. History, work, and quotes stay with it. If it is already back in the inventory, the daily sync will do this automatically.</p>
           <button class="btn primary" type="button" data-act="restore">Restore to recon</button>
+          ${message}
+        </div>` : ''}
+        ${isWholesale && !v.archived_at && canApprove() ? `
+        <div class="card">
+          <h2>Put back in the process</h2>
+          <p class="hint">This vehicle is Wholesale. It stays Wholesale, even if it is still in the vAuto inventory, until an Approver or Admin puts it back. It returns to ${esc(stl(v.stage, v))}, its last stage. History, work, and quotes stay with it.</p>
+          <form data-form="return-wholesale" class="rc-form">
+            <label>Reason (required)<input name="reason" maxlength="300" autocomplete="off"></label>
+            <button class="btn primary" type="submit">Put back in the process</button>
+          </form>
           ${message}
         </div>` : ''}
         ${isAdmin() && !v.archived_at ? `
@@ -732,6 +742,18 @@ async function renderVehicle(app, stock, getInventory, forStore = null) {
       const { error } = await markReconWholesale(state.v.id, reason);
       if (error) return fail(error, 'Could not move this vehicle to Wholesale.');
       state.msg = 'Moved to Wholesale.';
+      state.err = '';
+      return load();
+    }
+    const rwForm = e.target.closest('form[data-form="return-wholesale"]');
+    if (rwForm) {
+      e.preventDefault();
+      const reason = (rwForm.reason.value || '').trim();
+      if (!reason) { state.err = 'Add a short reason to put this vehicle back in the process.'; state.msg = ''; draw(); return; }
+      if (!confirm('Put this vehicle back in the recon process?')) return;
+      const { error } = await returnFromWholesale(state.v.id, reason);
+      if (error) return fail(error, 'Could not put this vehicle back in the process.');
+      state.msg = 'Back in the recon process.';
       state.err = '';
       return load();
     }
