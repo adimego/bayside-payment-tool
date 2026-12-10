@@ -1,8 +1,26 @@
 {
-  "generatedAt": "2026-12-09T12:42:15.214Z",
-  "source": "vAuto AI Inventory Feed (Wednesday, December 9, 2026)",
+  "generatedAt": "2026-12-10T12:47:34.252Z",
+  "source": "vAuto AI Inventory Feed (Thursday, December 10, 2026)",
   "count": 125,
   "vehicles": [
+    {
+      "stock": "V4507659A",
+      "vin": "3C6SRFLP7V4507659",
+      "name": "2027 Ram 1500 Rebel",
+      "year": 2027,
+      "make": "Ram",
+      "model": "1500",
+      "trim": "Rebel",
+      "condition": "New",
+      "certified": false,
+      "odometer": 135,
+      "body": "4D Crew Cab",
+      "type": "Truck",
+      "color": "Granite Crystal Metallic Clearcoat",
+      "interiorColor": "Black",
+      "price": null,
+      "photo": "assets/thumbs/V4507659A.jpg"
+    },
     {
       "stock": "VN585896",
       "vin": "1C6SRFFT6VN585896",
@@ -87,23 +105,6 @@
       "type": "Truck",
       "color": "Flame Red Clearcoat",
       "interiorColor": "Diesel Gray/Black",
-      "price": null
-    },
-    {
-      "stock": "VN618317",
-      "vin": "1C6SRFU90VN618317",
-      "name": "2027 Ram 1500 TRX SRT",
-      "year": 2027,
-      "make": "Ram",
-      "model": "1500",
-      "trim": "TRX SRT",
-      "condition": "New",
-      "certified": false,
-      "odometer": null,
-      "body": "4D Crew Cab",
-      "type": "Truck",
-      "color": "Serrano Green Metallic",
-      "interiorColor": "Black",
       "price": null
     },
     {
@@ -210,7 +211,7 @@
       "type": "SUV",
       "color": "Black Clearcoat",
       "interiorColor": "Black",
-      "price": 16905
+      "price": 16505
     },
     {
       "stock": "KG284503A",
@@ -227,7 +228,7 @@
       "type": "Truck",
       "color": "Summit White",
       "interiorColor": "Jet Black",
-      "price": 29005,
+      "price": 28505,
       "photo": "assets/thumbs/KG284503A.jpg"
     },
     {
@@ -240,12 +241,12 @@
       "trim": "GT",
       "condition": "Used",
       "certified": false,
-      "odometer": 53698,
+      "odometer": 53720,
       "body": "4D Sedan",
       "type": "Car",
       "color": "Indigo Blue",
       "interiorColor": "Black",
-      "price": 22205,
+      "price": 22755,
       "photo": "assets/thumbs/LH252617.jpg"
     },
     {
@@ -263,7 +264,7 @@
       "type": "Truck",
       "color": "Gray Metallic",
       "interiorColor": "Black",
-      "price": 23775,
+      "price": 23505,
       "photo": "assets/thumbs/KFC41949.jpg"
     },
     {
@@ -299,7 +300,7 @@
       "type": "SUV",
       "color": "Blue Velvet Metallic",
       "interiorColor": "Jet Black",
-      "price": 10005
+      "price": 10000
     },
     {
       "stock": "FB102294",
@@ -316,7 +317,7 @@
       "type": "Van",
       "color": "Red",
       "interiorColor": null,
-      "price": 10000,
+      "price": 9505,
       "photo": "assets/thumbs/FB102294.jpg"
     },
     {
@@ -329,12 +330,12 @@
       "trim": "XLT",
       "condition": "Used",
       "certified": false,
-      "odometer": 189991,
+      "odometer": 189998,
       "body": "Super Cab",
       "type": "Truck",
       "color": "Oxford White",
       "interiorColor": "Gray",
-      "price": 13500
+      "price": 13005
     },
     {
       "stock": "MG632488",
@@ -351,7 +352,7 @@
       "type": "Truck",
       "color": "Delmonico Red Pearlcoat",
       "interiorColor": "Black",
-      "price": 48500,
+      "price": 48005,
       "photo": "assets/thumbs/MG632488.jpg"
     },
     {
@@ -369,7 +370,7 @@
       "type": "Truck",
       "color": "Silver Metallic",
       "interiorColor": "Gray",
-      "price": 24995,
+      "price": 24505,
       "photo": "assets/thumbs/LFA21447.jpg"
     },
     {
@@ -544,7 +545,7 @@
       "trim": "Limited",
       "condition": "Used",
       "certified": false,
-      "odometer": 26852,
+      "odometer": 26856,
       "body": "4D Sport Utility",
       "type": "SUV",
       "color": "Baltic Gray Metallic Clearcoat",
