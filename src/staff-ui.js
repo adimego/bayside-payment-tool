@@ -26,14 +26,14 @@ import {
   setNotifyPrefs,
   listSmsCarriers,
   setTextPrefs,
-} from './staff.js';
-import { ROLES, rolesForProfile, normalizeMobile, isValidMobile } from './recon-core.js';
-import { listStores } from './recon.js';
-import { displayName, filterUsers, userFlags } from './admin-users.js';
-import { vehiclePhotoHtml } from './inventory.js';
-import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js';
-import { customQuoteHash } from './custom-vehicle.js';
-import { LINKS } from './quote.js';
+} from './staff.js?v=7c7ac10';
+import { ROLES, rolesForProfile, normalizeMobile, isValidMobile } from './recon-core.js?v=7c7ac10';
+import { listStores } from './recon.js?v=7c7ac10';
+import { displayName, filterUsers, userFlags } from './admin-users.js?v=7c7ac10';
+import { vehiclePhotoHtml } from './inventory.js?v=7c7ac10';
+import { sharedQuoteUrl, customerFirstName, dealParamsFromSnapshot, formatSavedDate } from './share.js?v=7c7ac10';
+import { customQuoteHash } from './custom-vehicle.js?v=7c7ac10';
+import { LINKS } from './quote.js?v=7c7ac10';
 
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 

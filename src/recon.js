@@ -1,7 +1,7 @@
 // Recon data layer. Reads go through row level security; every change goes
 // through a database function that checks the role and the stage order and
 // stamps who and when on the server. Nothing here can skip a rule.
-import { supabase } from './staff.js';
+import { supabase } from './staff.js?v=7c7ac10';
 
 const VEHICLE_COLS = 'id, stock, vin, year, make, model, trim_level, stage, stage_entered_at, source, archived_at, exit_outcome, exited_at, created_at, store_id';
 
