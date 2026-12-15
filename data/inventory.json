@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-14T12:37:53.700Z",
-  "source": "vAuto AI Inventory Feed (Monday, December 14, 2026)",
+  "generatedAt": "2026-12-15T12:29:04.515Z",
+  "source": "vAuto AI Inventory Feed (Tuesday, December 15, 2026)",
   "count": 136,
   "vehicles": [
     {
@@ -545,7 +545,7 @@
       "type": "Truck",
       "color": "Gray Metallic",
       "interiorColor": "Black",
-      "price": 23505,
+      "price": 22895,
       "photo": "assets/thumbs/KFC41949.jpg"
     },
     {
@@ -617,7 +617,7 @@
       "type": "Truck",
       "color": "Delmonico Red Pearlcoat",
       "interiorColor": "Black",
-      "price": 48005,
+      "price": 47505,
       "photo": "assets/thumbs/MG632488.jpg"
     },
     {
@@ -671,7 +671,7 @@
       "type": "SUV",
       "color": "Storr Green",
       "interiorColor": "Obsidian Black",
-      "price": 30755,
+      "price": 30005,
       "photo": "assets/thumbs/SU241356.jpg"
     },
     {
@@ -725,7 +725,7 @@
       "type": "SUV",
       "color": "Crystal White Pearl",
       "interiorColor": "Charcoal",
-      "price": 18505,
+      "price": 17775,
       "photo": "assets/thumbs/K1507513.jpg"
     },
     {
@@ -779,7 +779,7 @@
       "type": "SUV",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 24505,
+      "price": 23855,
       "photo": "assets/thumbs/PC548900.jpg"
     },
     {
@@ -833,7 +833,7 @@
       "type": "SUV",
       "color": "Pure White",
       "interiorColor": "Titan Black",
-      "price": 14005,
+      "price": 13225,
       "photo": "assets/thumbs/NM083089.jpg"
     },
     {
@@ -886,7 +886,7 @@
       "type": "SUV",
       "color": "Aurora Blue/Super Black",
       "interiorColor": "Gray",
-      "price": 35455,
+      "price": 35005,
       "photo": "assets/thumbs/TC126642.jpg"
     },
     {
@@ -940,7 +940,7 @@
       "type": "SUV",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 17895,
+      "price": 17505,
       "photo": "assets/thumbs/LT216588.jpg"
     },
     {
@@ -1408,7 +1408,7 @@
       "type": "SUV",
       "color": "Shadow Gray Metallic",
       "interiorColor": "Jet Black",
-      "price": 31272,
+      "price": 30005,
       "photo": "assets/thumbs/MR211116A.jpg"
     },
     {
