@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-16T21:20:51.376Z",
-  "source": "vAuto AI Inventory Feed (Wednesday, December 16, 2026)",
+  "generatedAt": "2026-12-17T12:44:30.555Z",
+  "source": "vAuto AI Inventory Feed (Thursday, December 17, 2026)",
   "count": 136,
   "vehicles": [
     {
@@ -33,8 +33,8 @@
       "odometer": 34803,
       "body": "4D SuperCrew",
       "type": "Truck",
-      "color": "Silver",
-      "interiorColor": null,
+      "color": "Silver Metallic",
+      "interiorColor": "Black W/Medium Dark Slate",
       "price": 33755
     },
     {
@@ -65,7 +65,7 @@
       "trim": "Rebel",
       "condition": "New",
       "certified": false,
-      "odometer": null,
+      "odometer": 12,
       "body": "4D Crew Cab",
       "type": "Truck",
       "color": "Diamond Black Crystal Pearlcoat",
@@ -168,7 +168,7 @@
       "trim": "Express",
       "condition": "New",
       "certified": false,
-      "odometer": null,
+      "odometer": 12,
       "body": "4D Crew Cab",
       "type": "Truck",
       "color": "Forged Blue Metallic",
@@ -185,7 +185,7 @@
       "trim": "Rubicon X",
       "condition": "New",
       "certified": false,
-      "odometer": null,
+      "odometer": 17,
       "body": "4D Sport Utility",
       "type": "SUV",
       "color": "Granite Crystal Metallic Clearcoat",
@@ -2379,7 +2379,7 @@
       "type": "Truck",
       "color": "Forged Blue Metallic",
       "interiorColor": "Black",
-      "price": 48255,
+      "price": 47005,
       "photo": "assets/thumbs/TN281244.jpg"
     },
     {
