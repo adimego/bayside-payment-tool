@@ -13,43 +13,13 @@ const FROM_NAME = "Bayside Pricing Tool";
 const SITE_URL = "https://adimego.github.io/bayside-payment-tool";
 const QUEUE_URL = `${SITE_URL}/#/recon/approvals`;
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
-const SMS_GATEWAY_DOMAINS = new Set([
-  "vtext.com",
-  "tmomail.net",
-  "email.uscc.net",
-  "mms.cricketwireless.net",
-  "msg.fi.google.com",
-  "mymetropcs.com",
-]);
+// Recon alerts are email only. Carrier email-to-text gateways are never recipients.
+const SMS_GATEWAY_DOMAIN_RE = /(^|\.)(vtext\.com|vzwpix\.com|tmomail\.net|txt\.att\.net|mms\.att\.net|messaging\.sprintpcs\.com|pm\.sprint\.com|sms\.myboostmobile\.com|email\.uscc\.net|mms\.uscc\.net|sms\.uscc\.net|mms\.cricketwireless\.net|sms\.cricketwireless\.net|msg\.fi\.google\.com|mymetropcs\.com|tmomail\.net|sms\.rogers\.com|pcs\.rogers\.com|txt\.bell\.ca|vmobl\.com|sms\.virginmobile\.com|mymetropcs\.com)$/;
 
-function smsText(body: { year?: unknown; make?: string; model?: string; stock?: string; stage?: string }): string {
-  const vehicle = [body.year, body.make, body.model]
-    .map((part) => (part == null || part === "" ? "" : String(part).trim()))
-    .filter(Boolean)
-    .join(" ");
-  const stock = (body.stock || "").trim();
-  const stage = (body.stage || "").trim() || "a new stage";
-  const unit = [vehicle, stock ? `#${stock}` : ""].filter(Boolean).join(" ") || "a vehicle";
-  let text = `Bayside Recon: ${unit} entered ${stage}`;
-  if (text.length > 140) text = text.slice(0, 137).trimEnd() + "...";
-  return text;
+function isGatewayAddress(addr: string): boolean {
+  const domain = addr.slice(addr.lastIndexOf("@") + 1);
+  return SMS_GATEWAY_DOMAIN_RE.test(domain);
 }
-
-function gatewayRecipients(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  const out: string[] = [];
-  for (const item of value) {
-    const addr = String(item).trim().toLowerCase();
-    const at = addr.lastIndexOf("@");
-    if (at < 1) continue;
-    const phone = addr.slice(0, at);
-    const domain = addr.slice(at + 1);
-    if (!/^[0-9]{10}$/.test(phone) || !SMS_GATEWAY_DOMAINS.has(domain)) continue;
-    if (!out.includes(addr)) out.push(addr);
-  }
-  return out;
-}
-
 function timingSafeEqual(a: string, b: string): boolean {
   const enc = new TextEncoder();
   const aa = enc.encode(a);
@@ -151,7 +121,9 @@ Deno.serve(async (req) => {
     line_count?: number;
     total?: number;
     emails?: unknown;
-    texts?: unknown;
+    resent?: boolean;
+    new_lines?: unknown;
+    current_stage?: string;
   };
   try {
     body = await req.json();
@@ -160,10 +132,10 @@ Deno.serve(async (req) => {
   }
 
   const recipients = Array.isArray(body.emails)
-    ? [...new Set(body.emails.map((e) => String(e).trim().toLowerCase()).filter((e) => EMAIL_RE.test(e)))]
+    ? [...new Set(body.emails.map((e) => String(e).trim().toLowerCase()).filter((e) => EMAIL_RE.test(e) && !isGatewayAddress(e)))]
     : [];
-  const texts = gatewayRecipients(body.texts);
-  if (recipients.length === 0 && texts.length === 0) return json(400, { error: "no valid recipients" });
+  // Any text recipient list in the request is ignored.
+  if (recipients.length === 0) return json(400, { error: "no valid recipients" });
 
   const stock = (body.stock || "").trim() || "unknown";
   const title = vehicleTitle(body);
@@ -174,7 +146,7 @@ Deno.serve(async (req) => {
   const isApproval = stage === "Pending Approval";
   const lines = Math.max(0, Number(body.line_count) || 0);
   const lineWord = lines === 1 ? "line" : "lines";
-  const subject = isApproval
+  let subject = isApproval
     ? `Approval needed: ${title} (stock ${stock})`
     : `${title} entered ${stage} (stock ${stock})`;
 
@@ -187,7 +159,7 @@ Deno.serve(async (req) => {
   ];
   if (isApproval) details.splice(3, 0, `Work requested: ${lines} ${lineWord}, ${money(body.total)} total`);
 
-  const text = [
+  let text = [
     isApproval
       ? `${by} asked for approval on ${title}.`
       : `${by} moved ${title} to ${stage}.`,
@@ -197,9 +169,10 @@ Deno.serve(async (req) => {
     isApproval ? "Open the vehicle or the approval queue:" : "Open the vehicle page:",
     link,
     ...(isApproval ? [QUEUE_URL] : []),
-  ].join("\n");
+  ].join("\
+");
 
-  const html = `<!DOCTYPE html>
+  let html = `<!DOCTYPE html>
 <html>
   <body style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; line-height: 1.5;">
     <p>${escapeHtml(isApproval
@@ -229,9 +202,57 @@ Deno.serve(async (req) => {
 
   let emailSent = 0;
   let emailFailed = false;
-  let textsSent = 0;
-  let textsFailed = 0;
-  const sms = smsText({ year: body.year, make: body.make, model: body.model, stock: body.stock, stage });
+
+  // A re-sent approval request (lines added later by Shop). Emails list the new lines
+  // with amounts.
+  const resent = body.resent === true;
+  if (resent) {
+    const newLines = (Array.isArray(body.new_lines) ? body.new_lines : []).map((l) => {
+      const row = (l ?? {}) as { description?: unknown; amount?: unknown };
+      return { description: String(row.description ?? "").trim(), amount: money(row.amount) };
+    });
+    const n = newLines.length;
+    const word = n === 1 ? "line" : "lines";
+    const currentStage = (body.current_stage || "").trim();
+    const heading = `${by} sent a new approval request for ${title}: ${n} new ${word} added later.`;
+    subject = `New approval request: ${title} (stock ${stock})`;
+    text = [
+      heading,
+      "",
+      `Vehicle: ${title}`,
+      `Stock: ${stock}`,
+      ...(currentStage ? [`Current stage: ${currentStage} (unchanged)`] : []),
+      "",
+      "New lines:",
+      ...newLines.map((l) => `- ${l.description} (${l.amount})`),
+      "",
+      `Requested by: ${by}`,
+      `When: ${when}`,
+      "",
+      "Open the vehicle or the approval queue:",
+      link,
+      QUEUE_URL,
+    ].join("\n");
+    html = `<!DOCTYPE html>
+<html>
+  <body style="font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; line-height: 1.5;">
+    <p>${escapeHtml(heading)}</p>
+    <p>
+      <strong>Vehicle:</strong> ${escapeHtml(title)}<br>
+      <strong>Stock:</strong> ${escapeHtml(stock)}<br>
+      ${currentStage ? `<strong>Current stage:</strong> ${escapeHtml(currentStage)} (unchanged)<br>` : ""}
+      <strong>Requested by:</strong> ${escapeHtml(by)}<br>
+      <strong>When:</strong> ${escapeHtml(when)}
+    </p>
+    <p><strong>New lines:</strong></p>
+    <ul>
+      ${newLines.map((l) => `<li>${escapeHtml(l.description)} (${escapeHtml(l.amount)})</li>`).join("")}
+    </ul>
+    <p><a href="${escapeHtml(link)}">Open the vehicle page</a></p>
+    <p><a href="${QUEUE_URL}">Open the approval queue to approve or decline each line</a></p>
+  </body>
+</html>`;
+  }
 
   try {
     if (recipients.length > 0) {
@@ -251,20 +272,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    for (const to of texts) {
-      try {
-        await client.send({
-          from: `${FROM_NAME} <${GMAIL_USER}>`,
-          to,
-          subject: sms,
-          content: sms,
-        });
-        textsSent += 1;
-      } catch (error) {
-        textsFailed += 1;
-        console.error("smtp text failed", error instanceof Error ? error.message : "unknown error");
-      }
-    }
   } finally {
     try {
       await client.close();
@@ -273,12 +280,9 @@ Deno.serve(async (req) => {
     }
   }
 
-  console.log(`recon-stage alert (${stage}): email ${emailSent}, texts ${textsSent}, text failures ${textsFailed}`);
-  if (emailFailed && textsSent === 0 && texts.length > 0) {
-    return json(502, { error: "email and text send failed", texts_failed: textsFailed });
-  }
-  if (emailFailed && texts.length === 0) {
+  console.log(`recon-stage alert (${stage}): email ${emailSent}`);
+  if (emailFailed) {
     return json(502, { error: "email send failed" });
   }
-  return json(200, { ok: true, sent: emailSent, texts_sent: textsSent, texts_failed: textsFailed, stage });
+  return json(200, { ok: true, sent: emailSent, stage });
 });

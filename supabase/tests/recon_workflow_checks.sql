@@ -1,5 +1,5 @@
 -- Phase 3 and 4 behavior checks: line items, saved items, requests, approvals, completion,
--- the Sales read path, Admin-implies-Shop-and-Approver, and stage-entry email queues.
+-- the Sales read path, Admin-implies-Shop-and-Approver, and stage-entry email queues, and email-only alerts.
 -- Runs in ONE DO block and always ends by raising an exception that carries the results,
 -- so everything it does is rolled back (including the queued emails). Safe to re-run.
 do $do$
@@ -12,7 +12,7 @@ declare
   q_shop bigint; q_appr bigint; q_ok bigint;
   ra uuid; ra_name text; ra_at timestamptz; sv_parts numeric;
   ar1 uuid; ar2 uuid; ar3 uuid; evn bigint; qn bigint; sync jsonb;
-  nw1 uuid; ni1 uuid;
+  nw1 uuid; ni1 uuid; eo1 uuid;
   bk1 uuid; bk2 uuid; bi1 uuid; bi2 uuid; bi3 uuid; bj1 uuid; bj2 uuid;
 begin
   execute $f$
@@ -320,45 +320,41 @@ begin
     ('Shop reads only their own notification preferences', '1', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_get_notify_prefs()')),
     ('Admin reads every approved user''s notification preferences', 'true', (pg_temp.val('authenticated', adm, 'select count(*) from public.recon_get_notify_prefs()')::int >= 4)::text);
 
-  -- Text alerts. Recipient checks call recon_stage_texts only; nothing is sent.
+  -- Email only. Text alerts were removed; alerts must never carry carrier gateway addresses.
   insert into res (label, expect, outcome) values
-    ('Text alerts default off', '0', (select count(*)::text from public.recon_notify_prefs where text_alerts)),
-    ('A short phone number is rejected', 'ERR 22023', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, false)', ua, '555-0123', 'verizon'))),
-    ('AT&T cannot be chosen for text alerts', 'ERR 22023', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, false)', ua, '5405550101', 'att'))),
-    ('Text alerts cannot be turned on without a number and carrier', 'ERR 22023', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ua, '', ''))),
-    ('Shop can save their own mobile number and carrier', 'ok', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ua, '(540) 555-0101', 'verizon'))),
-    ('Shop cannot save another user''s text alerts', 'ERR 42501', pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ub, '5405550102', 'tmobile'))),
-    ('Sales cannot save another user''s text alerts', 'ERR 42501', pg_temp.try('authenticated', uc, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ua, '5405550103', 'verizon'))),
-    ('Admin can save another user''s text alerts', 'ok', pg_temp.try('authenticated', adm, format('select public.recon_set_text_prefs(%L, %L, %L, true)', ub, '5405550102', 'tmobile')));
+    ('The text recipient builder is gone', 'true', (to_regprocedure('private.recon_stage_texts(text,integer)') is null)::text),
+    ('The save phone and carrier RPC is gone', 'true', (to_regprocedure('public.recon_set_text_prefs(uuid,text,text,boolean)') is null and to_regprocedure('private.recon_set_text_prefs(uuid,text,text,boolean)') is null)::text),
+    ('The carrier list RPC is gone', 'true', (to_regprocedure('public.recon_sms_carriers()') is null)::text),
+    ('The carrier list table is gone', 'true', (to_regclass('private.sms_carriers') is null)::text),
+    ('Phone, carrier, and text alert columns are dropped', '0', (select count(*)::text from information_schema.columns where table_schema = 'public' and table_name = 'recon_notify_prefs' and column_name in ('mobile_phone', 'sms_carrier', 'text_alerts'))),
+    ('The stage alert trigger does not build texts', 'false', (pg_get_functiondef('private.notify_recon_stage'::regproc) ~* 'texts|sms')::text),
+    ('Direct reads of notification preferences are still denied', 'ERR 42501', pg_temp.try('authenticated', adm, 'select shop_stage from public.recon_notify_prefs')),
+    ('Shop reads only their own notification preferences', '1', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_get_notify_prefs()'));
 
-  insert into res (label, expect, outcome) values
-    ('Saved mobile is stored as 10 digits', '5405550101', (select mobile_phone from public.recon_notify_prefs where user_id = ua)),
-    ('Shop sees only their own number', '1', pg_temp.val('authenticated', ua, 'select count(*) from public.recon_get_notify_prefs() where mobile_phone is not null')),
-    ('Sales sees only their own number, which is unset', '0', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_get_notify_prefs() where mobile_phone is not null')),
-    ('Admin sees the saved mobile numbers', '2', pg_temp.val('authenticated', adm, 'select count(*) from public.recon_get_notify_prefs() where mobile_phone is not null')),
-    ('Direct reads of notification preferences are denied', 'ERR 42501', pg_temp.try('authenticated', adm, 'select mobile_phone from public.recon_notify_prefs')),
-    ('The carrier list does not expose gateway domains', '0', pg_temp.val('authenticated', ua, $q$select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'recon_sms_carriers'$q$));
-
-  -- ua opted out of Shop emails earlier, so a text must not go either.
-  insert into res (label, expect, outcome) values
-    ('A Shop user opted out of Shop emails is left out of Shop texts', 'false', (private.recon_stage_texts('CDJR Shop') @> array['5405550101@vtext.com'])::text);
+  -- Put ua back on Shop emails, then queue one Shop alert and one approval alert.
   perform pg_temp.try('authenticated', ua, format('select public.recon_set_notify_prefs(%L, true, true)', ua));
+  eo1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('EO-1', null, 2020, 'Jeep', 'Compass', 'Latitude')->>'id'$q$)::uuid;
+  perform pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', eo1, 'CDJR Shop'));
+  select pg_temp.notify_last('CDJR Shop') into payload;
   insert into res (label, expect, outcome) values
-    ('A Shop user with text alerts and the Shop email switch on gets a Shop text', 'true', (private.recon_stage_texts('CDJR Shop') @> array['5405550101@vtext.com'])::text),
-    ('The same Shop user gets a CDJR Shop Approved text', 'true', (private.recon_stage_texts('CDJR Shop Approved') @> array['5405550101@vtext.com'])::text),
-    ('A Shop user is not texted for Pending Approval', 'false', (private.recon_stage_texts('Pending Approval') @> array['5405550101@vtext.com'])::text);
+    ('A Shop stage alert is queued with email recipients', 'true', (jsonb_array_length(coalesce(payload -> 'emails', '[]'::jsonb)) > 0)::text),
+    ('A Shop stage alert carries no texts list', 'false', (payload ? 'texts')::text);
 
-  -- ub is an Approver whose approval email switch was turned off earlier.
+  perform pg_temp.try('authenticated', ua, format('select public.recon_move_stage(%L,%L)', eo1, 'Pending Approval'));
+  select pg_temp.notify_last('Pending Approval') into payload;
   insert into res (label, expect, outcome) values
-    ('An Approver opted out of approval emails is left out of approval texts', 'false', (private.recon_stage_texts('Pending Approval') @> array['5405550102@tmomail.net'])::text);
-  perform pg_temp.try('authenticated', adm, format('select public.recon_set_notify_prefs(%L, false, true)', ub));
-  insert into res (label, expect, outcome) values
-    ('An Approver with text alerts and the approval email switch on gets an approval text', 'true', (private.recon_stage_texts('Pending Approval') @> array['5405550102@tmomail.net'])::text);
+    ('An approval alert is queued with email recipients', 'true', (jsonb_array_length(coalesce(payload -> 'emails', '[]'::jsonb)) > 0)::text),
+    ('An approval alert carries no texts list', 'false', (payload ? 'texts')::text);
 
-  perform pg_temp.try('authenticated', ua, format('select public.recon_set_text_prefs(%L, %L, %L, false)', ua, '5405550101', 'verizon'));
   insert into res (label, expect, outcome) values
-    ('Turning text alerts off stops the Shop text', 'false', (private.recon_stage_texts('CDJR Shop') @> array['5405550101@vtext.com'])::text);
-
+    ('No queued recon alert contains a carrier gateway address', '0', (
+      select count(*)::text from net.http_request_queue r
+       where r.url like '%notify-pending-approval'
+         and convert_from(r.body, 'utf8') ~* '@(vtext\.com|vzwpix\.com|tmomail\.net|txt\.att\.net|mms\.att\.net|messaging\.sprintpcs\.com|pm\.sprint\.com|email\.uscc\.net|mms\.cricketwireless\.net|msg\.fi\.google\.com|mymetropcs\.com)')),
+    ('No queued recon alert has a texts field', '0', (
+      select count(*)::text from net.http_request_queue r
+       where r.url like '%notify-pending-approval'
+         and convert_from(r.body, 'utf8')::jsonb ? 'texts'));
 
   -- Archive, saved quotes, and inventory sync ---------------------------------
   ar1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('AR-SOLD', '1C4ARSOLD00000001', 2022, 'Jeep', 'Grand Cherokee', 'Limited')->>'id'$q$)::uuid;

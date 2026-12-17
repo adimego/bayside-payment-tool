@@ -24,10 +24,8 @@ import {
   adminSetStores,
   listNotifyPrefs,
   setNotifyPrefs,
-  listSmsCarriers,
-  setTextPrefs,
 } from './staff.js';
-import { ROLES, rolesForProfile, normalizeMobile, isValidMobile } from './recon-core.js';
+import { ROLES, rolesForProfile } from './recon-core.js';
 import { listStores } from './recon.js';
 import { displayName, filterUsers, userFlags } from './admin-users.js';
 import { vehiclePhotoHtml } from './inventory.js';
@@ -38,71 +36,6 @@ import { LINKS } from './quote.js';
 const money = (n) => Number(n || 0).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 
 
-
-function textPrefsForm(userId, pref, carriers) {
-  const phone = pref?.mobile_phone || '';
-  const carrier = pref?.sms_carrier || '';
-  const on = Boolean(pref?.text_alerts);
-  const ready = isValidMobile(phone) && Boolean(carrier);
-  const options = ['<option value="">Choose a carrier</option>'].concat((carriers || []).map((c) => {
-    const disabled = c.enabled ? '' : ' disabled';
-    const note = c.enabled ? '' : ' (unavailable)';
-    return `<option value="${esc(c.id)}"${c.id === carrier ? ' selected' : ''}${disabled}>${esc(c.label)}${note}</option>`;
-  }));
-  const notes = (carriers || []).filter((c) => c.note).map((c) => `${esc(c.label)}: ${esc(c.note)}`).join(' ');
-  return `<form class="rc-form text-prefs" data-text-for="${esc(userId)}">
-      <label>Mobile number
-        <input name="phone" inputmode="tel" maxlength="16" autocomplete="tel" value="${esc(phone)}" placeholder="10-digit number">
-      </label>
-      <label>Carrier
-        <select name="carrier">${options.join('')}</select>
-      </label>
-      <label class="role-box"><input type="checkbox" name="text_alerts"${on ? ' checked' : ''}${ready ? '' : ' disabled'}> Text alerts</label>
-      <button class="btn small" type="submit">Save text alerts</button>
-      <span class="roles-msg hint" role="status"></span>
-      <p class="hint">Text alerts are off until a 10-digit number and a carrier are saved. A text is sent only when the matching email switch above is also on.</p>
-      ${notes ? `<p class="hint">${notes}</p>` : ''}
-    </form>`;
-}
-
-function bindTextPrefs(root) {
-  if (!root) return;
-  root.addEventListener('input', (e) => {
-    const form = e.target.closest('form[data-text-for]');
-    if (!form) return;
-    const phone = form.elements.phone?.value || '';
-    const carrier = form.elements.carrier?.value || '';
-    const box = form.elements.text_alerts;
-    const ready = isValidMobile(phone) && Boolean(carrier);
-    if (box) {
-      box.disabled = !ready;
-      if (!ready) box.checked = false;
-    }
-  });
-  root.addEventListener('change', (e) => {
-    if (e.target?.name === 'carrier') e.target.form?.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  root.addEventListener('submit', async (e) => {
-    const form = e.target.closest('form[data-text-for]');
-    if (!form) return;
-    e.preventDefault();
-    const msg = form.querySelector('.roles-msg');
-    const phoneRaw = form.elements.phone?.value || '';
-    const carrier = form.elements.carrier?.value || '';
-    const want = form.elements.text_alerts?.checked === true;
-    if (phoneRaw.trim() && !isValidMobile(phoneRaw)) {
-      if (msg) msg.textContent = 'Enter a 10-digit mobile number.';
-      return;
-    }
-    const phone = normalizeMobile(phoneRaw);
-    const btn = form.querySelector('button[type="submit"]');
-    if (btn) btn.disabled = true;
-    if (msg) msg.textContent = 'Saving…';
-    const { error } = await setTextPrefs(form.dataset.textFor, phone || null, carrier || null, want);
-    if (btn) btn.disabled = false;
-    if (msg) msg.textContent = error ? errText(error, 'Could not save.') : 'Saved';
-  });
-}
 
 function notifyBoxes(userId, pref) {
   const shop = Boolean(pref?.shop_stage);
@@ -371,10 +304,8 @@ async function renderMyQuotes(app) {
     notifyEl.innerHTML = `<p class="form-msg err">${esc(errText(prefErr, 'Could not load notification settings.'))}</p>`;
   } else {
     const mine = (prefRows || []).find((row) => row.user_id === p.id) || { shop_stage: false, approval_request: false };
-    const { data: carriers } = await listSmsCarriers();
-    notifyEl.innerHTML = notifyBoxes(p.id, mine) + textPrefsForm(p.id, mine, carriers || []);
+    notifyEl.innerHTML = notifyBoxes(p.id, mine);
     bindNotifyToggles(notifyEl);
-    bindTextPrefs(notifyEl);
   }
 
   const { data, error } = await listMyQuotes();
@@ -576,12 +507,11 @@ export async function renderAdmin(app) {
       </div>
     </div>`;
 
-  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: carriers, error: cErr }, { data: storeList, error: sErr }, { data: storeRows, error: usErr }] = await Promise.all([
+  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: storeList, error: sErr }, { data: storeRows, error: usErr }] = await Promise.all([
     adminListProfiles(),
     adminListQuotes(),
     adminListRoles(),
     listNotifyPrefs(),
-    listSmsCarriers(),
     listStores(),
     adminListUserStores(),
   ]);
@@ -684,8 +614,7 @@ export async function renderAdmin(app) {
         <span class="roles-msg hint" role="status"></span>
       </fieldset>
       ${storeBoxes(r)}
-      ${notifyBoxes(r.id, pref)}
-      ${textPrefsForm(r.id, pref, carriers || [])}` : ''}
+      ${notifyBoxes(r.id, pref)}` : ''}
       ${r.status === 'approved' && r.role !== 'admin' ? `
       <div class="qactions adm-danger">
         <button class="btn small danger" type="button" data-off="${esc(r.id)}">Deactivate</button>
@@ -776,7 +705,6 @@ export async function renderAdmin(app) {
     }
   });
   bindNotifyToggles(body);
-  bindTextPrefs(body);
   // Keep the local prefs copy current so reopening the panel shows saved values.
   // A failed save reverts its checkbox (or shows an error), so when the panel
   // closes the fields on screen hold the saved values.
@@ -787,15 +715,6 @@ export async function renderAdmin(app) {
       rememberPrefs(nwrap.dataset.notifyFor, {
         shop_stage: boxes.find((b) => b.dataset.notify === 'shop_stage')?.checked === true,
         approval_request: boxes.find((b) => b.dataset.notify === 'approval_request')?.checked === true,
-      });
-    }
-    const form = body.querySelector('form[data-text-for]');
-    const tmsg = form?.querySelector('.roles-msg')?.textContent || '';
-    if (form && tmsg === 'Saved') {
-      rememberPrefs(form.dataset.textFor, {
-        mobile_phone: normalizeMobile(form.elements.phone?.value || '') || null,
-        sms_carrier: form.elements.carrier?.value || null,
-        text_alerts: form.elements.text_alerts?.checked === true,
       });
     }
   };

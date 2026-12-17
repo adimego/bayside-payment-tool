@@ -109,7 +109,13 @@ begin
    where r.url like '%notify-pending-approval' order by r.id desc limit 1;
   insert into res (label, expect, outcome) values
     ('The alert says it is a re-sent request and lists the three new lines with amounts', 'true/3/390', (body ->> 'resent') || '/' || jsonb_array_length(body -> 'new_lines') || '/' || (select sum((x ->> 'amount')::numeric)::int from jsonb_array_elements(body -> 'new_lines') x)),
-    ('The alert carries the unchanged current stage', 'Frontline Ready', body ->> 'current_stage');
+    ('The alert carries the unchanged current stage', 'Frontline Ready', body ->> 'current_stage'),
+    ('The re-sent approval alert carries no texts list', 'false', (body ? 'texts')::text),
+    ('The re-sent approval alert goes to email recipients only', 'true', (jsonb_array_length(coalesce(body -> 'emails', '[]'::jsonb)) > 0)::text),
+    ('No queued recon alert contains a carrier gateway address', '0', (
+      select count(*)::text from net.http_request_queue r
+       where r.url like '%notify-pending-approval'
+         and convert_from(r.body, 'utf8') ~* '@(vtext\.com|vzwpix\.com|tmomail\.net|txt\.att\.net|mms\.att\.net|messaging\.sprintpcs\.com|pm\.sprint\.com|email\.uscc\.net|mms\.cricketwireless\.net|msg\.fi\.google\.com|mymetropcs\.com)'));
 
   -- Decisions on late lines -----------------------------------------------------------------
   insert into res (label, expect, outcome) values
