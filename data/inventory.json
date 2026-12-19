@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-18T12:45:50.906Z",
-  "source": "vAuto AI Inventory Feed (Friday, December 18, 2026)",
-  "count": 136,
+  "generatedAt": "2026-12-19T12:39:33.540Z",
+  "source": "vAuto AI Inventory Feed (Saturday, December 19, 2026)",
+  "count": 135,
   "vehicles": [
     {
       "stock": "N8534914",
@@ -18,7 +18,7 @@
       "type": "SUV",
       "color": "Baltic Gray Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": null
+      "price": 23505
     },
     {
       "stock": "TR288421",
@@ -153,7 +153,7 @@
       "trim": "Limited",
       "condition": "Used",
       "certified": false,
-      "odometer": 56565,
+      "odometer": 56575,
       "body": "4D Sedan",
       "type": "Car",
       "color": "Intense Blue",
@@ -261,7 +261,7 @@
       "trim": "T6 Inscription",
       "condition": "Used",
       "certified": false,
-      "odometer": 83579,
+      "odometer": 83635,
       "body": "4D Sport Utility",
       "type": "SUV",
       "color": "Crystal White Pearl",
@@ -297,7 +297,7 @@
       "trim": "",
       "condition": "New",
       "certified": false,
-      "odometer": null,
+      "odometer": 21,
       "body": "4D Crew Cab",
       "type": "Truck",
       "color": "Granite Crystal Metallic Clearcoat",
@@ -350,7 +350,7 @@
       "trim": "2.5 S Select Sport",
       "condition": "Used",
       "certified": false,
-      "odometer": 56099,
+      "odometer": 56103,
       "body": "4D Hatchback",
       "type": "Car",
       "color": "Jet Black Mica",
@@ -1241,24 +1241,6 @@
       "photo": "assets/thumbs/VR618141.jpg"
     },
     {
-      "stock": "LZ238185",
-      "vin": "1GCRWBEH9LZ238185",
-      "name": "2020 Chevrolet Silverado 1500 Custom",
-      "year": 2020,
-      "make": "Chevrolet",
-      "model": "Silverado 1500",
-      "trim": "Custom",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 73852,
-      "body": "4D Double Cab",
-      "type": "Truck",
-      "color": "Red Hot",
-      "interiorColor": "Jet Black",
-      "price": 21745,
-      "photo": "assets/thumbs/LZ238185.jpg"
-    },
-    {
       "stock": "V8166660",
       "vin": "1C4RJHBR4V8166660",
       "name": "2027 Jeep Grand Cherokee Limited Reserve",
@@ -1275,6 +1257,24 @@
       "interiorColor": "Black",
       "price": 45255,
       "photo": "assets/thumbs/V8166660.jpg"
+    },
+    {
+      "stock": "LZ238185",
+      "vin": "1GCRWBEH9LZ238185",
+      "name": "2020 Chevrolet Silverado 1500 Custom",
+      "year": 2020,
+      "make": "Chevrolet",
+      "model": "Silverado 1500",
+      "trim": "Custom",
+      "condition": "Used",
+      "certified": false,
+      "odometer": 73853,
+      "body": "4D Double Cab",
+      "type": "Truck",
+      "color": "Red Hot",
+      "interiorColor": "Jet Black",
+      "price": 21745,
+      "photo": "assets/thumbs/LZ238185.jpg"
     },
     {
       "stock": "MN553646",
@@ -1313,24 +1313,6 @@
       "photo": "assets/thumbs/VC575591.jpg"
     },
     {
-      "stock": "R8E86516",
-      "vin": "3MW69FF04R8E86516",
-      "name": "2024 BMW 3 Series 330i",
-      "year": 2024,
-      "make": "BMW",
-      "model": "3 Series",
-      "trim": "330i",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 29978,
-      "body": "4D Sedan",
-      "type": "Car",
-      "color": "White Metallic",
-      "interiorColor": "Black",
-      "price": 27005,
-      "photo": "assets/thumbs/R8E86516.jpg"
-    },
-    {
       "stock": "VC575571",
       "vin": "1C4RJHAG5VC575571",
       "name": "2027 Jeep Grand Cherokee Laredo X",
@@ -1347,6 +1329,24 @@
       "interiorColor": "Global Black",
       "price": 40255,
       "photo": "assets/thumbs/VC575571.jpg"
+    },
+    {
+      "stock": "VC575572",
+      "vin": "1C4RJHAG7VC575572",
+      "name": "2027 Jeep Grand Cherokee Laredo X",
+      "year": 2027,
+      "make": "Jeep",
+      "model": "Grand Cherokee",
+      "trim": "Laredo X",
+      "condition": "New",
+      "certified": false,
+      "odometer": null,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "High Gloss Black",
+      "interiorColor": "Global Black",
+      "price": 39255,
+      "photo": "assets/thumbs/VC575572.jpg"
     },
     {
       "stock": "V8165912",
@@ -1383,24 +1383,6 @@
       "interiorColor": "Tupelo/Black",
       "price": 56755,
       "photo": "assets/thumbs/V8158907.jpg"
-    },
-    {
-      "stock": "VC575572",
-      "vin": "1C4RJHAG7VC575572",
-      "name": "2027 Jeep Grand Cherokee Laredo X",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Grand Cherokee",
-      "trim": "Laredo X",
-      "condition": "New",
-      "certified": false,
-      "odometer": 24,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "High Gloss Black",
-      "interiorColor": "Global Black",
-      "price": 39255,
-      "photo": "assets/thumbs/VC575572.jpg"
     },
     {
       "stock": "VC572974",
