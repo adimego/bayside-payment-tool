@@ -8,11 +8,11 @@
 // returns a prompt, the UI uses that; otherwise it uses these scripted
 // prompts. Match payments must still come from findMatches().
 
-import { buildQuote, LINKS } from './quote.js';
-import { findByPaymentGoal } from './inventory.js';
-import { VEHICLE_TYPES } from './vauto-parse.js';
-import { DOWN_CHIPS, normalizeDown, normalizeTier, dealSummary } from './deal.js';
-import { lookupJurisdiction } from './tax.js';
+import { buildQuote, LINKS } from './quote.js?v=6c4978c';
+import { findByPaymentGoal } from './inventory.js?v=6c4978c';
+import { VEHICLE_TYPES } from './vauto-parse.js?v=6c4978c';
+import { DOWN_CHIPS, normalizeDown, normalizeTier, dealSummary } from './deal.js?v=6c4978c';
+import { lookupJurisdiction } from './tax.js?v=6c4978c';
 
 export const CHAT_STORAGE_KEY = 'bayside.chat.v1';
 export const PAGE_SIZE = 5;
