@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-24T12:02:33.095Z",
-  "source": "vAuto AI Inventory Feed (Thursday, December 24, 2026)",
+  "generatedAt": "2026-12-25T12:02:50.121Z",
+  "source": "vAuto AI Inventory Feed (Friday, December 25, 2026)",
   "count": 133,
   "vehicles": [
     {
@@ -18,7 +18,7 @@
       "type": "Car",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": null
+      "price": 11005
     },
     {
       "stock": "NG186195",
@@ -35,7 +35,7 @@
       "type": "Truck",
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": null
+      "price": 48505
     },
     {
       "stock": "FG532823",
@@ -423,7 +423,7 @@
       "type": "Truck",
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 44255,
+      "price": 44505,
       "photo": "assets/thumbs/VL560330.jpg"
     },
     {
@@ -459,7 +459,7 @@
       "type": "Van",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 19500,
+      "price": 18505,
       "photo": "assets/thumbs/SR561802.jpg"
     },
     {
@@ -495,7 +495,7 @@
       "type": "Truck",
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 66005,
+      "price": 66255,
       "photo": "assets/thumbs/V4507659A.jpg"
     },
     {
@@ -585,7 +585,7 @@
       "type": "Truck",
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 57255,
+      "price": 57505,
       "photo": "assets/thumbs/VN625188.jpg"
     },
     {
@@ -603,7 +603,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Global Black",
-      "price": 41755,
+      "price": 42005,
       "photo": "assets/thumbs/V8179246A.jpg"
     },
     {
@@ -639,7 +639,7 @@
       "type": "Truck",
       "color": "Tank",
       "interiorColor": "Black",
-      "price": 54755,
+      "price": 55005,
       "photo": "assets/thumbs/VN583138A.jpg"
     },
     {
@@ -675,7 +675,7 @@
       "type": "SUV",
       "color": "White Knuckle Clearcoat",
       "interiorColor": "Black",
-      "price": 53255,
+      "price": 53505,
       "photo": "assets/thumbs/TC286558.jpg"
     },
     {
@@ -747,7 +747,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Global Black",
-      "price": 44755,
+      "price": 45005,
       "photo": "assets/thumbs/V8179247A.jpg"
     },
     {
@@ -765,7 +765,7 @@
       "type": "Truck",
       "color": "Ceramic Gray Clearcoat",
       "interiorColor": "Black",
-      "price": 70255,
+      "price": 70505,
       "photo": "assets/thumbs/VG406032.jpg"
     },
     {
@@ -801,7 +801,7 @@
       "type": "Car",
       "color": "Purple Haze",
       "interiorColor": "Black",
-      "price": 56255,
+      "price": 56505,
       "photo": "assets/thumbs/VR623278.jpg"
     },
     {
@@ -909,7 +909,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 52255,
+      "price": 52505,
       "photo": "assets/thumbs/VW574604A.jpg"
     },
     {
@@ -1017,7 +1017,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 36255,
+      "price": 36505,
       "photo": "assets/thumbs/VT554015.jpg"
     },
     {
@@ -1035,7 +1035,7 @@
       "type": "SUV",
       "color": "41",
       "interiorColor": "Black",
-      "price": 36255,
+      "price": 36505,
       "photo": "assets/thumbs/VW588220.jpg"
     },
     {
@@ -1053,7 +1053,7 @@
       "type": "SUV",
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 49255,
+      "price": 49505,
       "photo": "assets/thumbs/VW587484.jpg"
     },
     {
@@ -1071,7 +1071,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 50005,
+      "price": 50255,
       "photo": "assets/thumbs/VW587483.jpg"
     },
     {
@@ -1107,7 +1107,7 @@
       "type": "Truck",
       "color": "Molten Red Pearlcoat",
       "interiorColor": "Black",
-      "price": 65005,
+      "price": 65255,
       "photo": "assets/thumbs/VG394317.jpg"
     },
     {
@@ -1125,7 +1125,7 @@
       "type": "SUV",
       "color": "Sting-Gray Clearcoat",
       "interiorColor": "Global Black",
-      "price": 39755,
+      "price": 40005,
       "photo": "assets/thumbs/VC577295.jpg"
     },
     {
@@ -1143,7 +1143,7 @@
       "type": "SUV",
       "color": "Copper Shino Metallic Clearcoat",
       "interiorColor": "Global Black",
-      "price": 43255,
+      "price": 43505,
       "photo": "assets/thumbs/V8168289.jpg"
     },
     {
@@ -1161,7 +1161,7 @@
       "type": "Truck",
       "color": "Tank",
       "interiorColor": "Black",
-      "price": 64005,
+      "price": 64255,
       "photo": "assets/thumbs/VN580204.jpg"
     },
     {
@@ -1179,7 +1179,7 @@
       "type": "Truck",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 65905,
+      "price": 66155,
       "photo": "assets/thumbs/VG391071.jpg"
     },
     {
@@ -1197,7 +1197,7 @@
       "type": "Car",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 54805,
+      "price": 55055,
       "photo": "assets/thumbs/VR610255.jpg"
     },
     {
@@ -1215,7 +1215,7 @@
       "type": "Truck",
       "color": "Ceramic Gray Clearcoat",
       "interiorColor": "Black",
-      "price": 63005,
+      "price": 63255,
       "photo": "assets/thumbs/VG394318.jpg"
     },
     {
@@ -1233,7 +1233,7 @@
       "type": "SUV",
       "color": "Sting-Gray Clearcoat",
       "interiorColor": "Global Black",
-      "price": 38755,
+      "price": 39005,
       "photo": "assets/thumbs/VC562472A.jpg"
     },
     {
@@ -1251,7 +1251,7 @@
       "type": "Truck",
       "color": "Ceramic Gray Clearcoat",
       "interiorColor": "Black",
-      "price": 77005,
+      "price": 77255,
       "photo": "assets/thumbs/VG400104.jpg"
     },
     {
@@ -1269,7 +1269,7 @@
       "type": "SUV",
       "color": "Steel Blue",
       "interiorColor": "Black",
-      "price": 45255,
+      "price": 45505,
       "photo": "assets/thumbs/V8166660.jpg"
     },
     {
@@ -1305,7 +1305,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Global Black",
-      "price": 40005,
+      "price": 40255,
       "photo": "assets/thumbs/VC575591.jpg"
     },
     {
@@ -1323,7 +1323,7 @@
       "type": "SUV",
       "color": "Steel Blue",
       "interiorColor": "Global Black",
-      "price": 41755,
+      "price": 42005,
       "photo": "assets/thumbs/V8165912.jpg"
     },
     {
@@ -1341,7 +1341,7 @@
       "type": "SUV",
       "color": "Fathom Blue Pearlcoat",
       "interiorColor": "Tupelo/Black",
-      "price": 56755,
+      "price": 57005,
       "photo": "assets/thumbs/V8158907.jpg"
     },
     {
@@ -1359,7 +1359,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Global Black",
-      "price": 39255,
+      "price": 39505,
       "photo": "assets/thumbs/VC575572.jpg"
     },
     {
@@ -1377,7 +1377,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Global Black",
-      "price": 40005,
+      "price": 40255,
       "photo": "assets/thumbs/VC572974.jpg"
     },
     {
@@ -1395,7 +1395,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Global Black",
-      "price": 40255,
+      "price": 40505,
       "photo": "assets/thumbs/VC575571.jpg"
     },
     {
@@ -1431,7 +1431,7 @@
       "type": "Car",
       "color": "Purple Haze",
       "interiorColor": "Black",
-      "price": 66750,
+      "price": 67000,
       "photo": "assets/thumbs/VR607701.jpg"
     },
     {
@@ -1449,7 +1449,7 @@
       "type": "Truck",
       "color": "Ceramic Gray Clearcoat",
       "interiorColor": "Black",
-      "price": 81705,
+      "price": 81955,
       "photo": "assets/thumbs/VG391070.jpg"
     },
     {
@@ -1467,7 +1467,7 @@
       "type": "SUV",
       "color": "Sting-Gray Clearcoat",
       "interiorColor": "Global Black",
-      "price": 40250,
+      "price": 40500,
       "photo": "assets/thumbs/VC575452.jpg"
     },
     {
@@ -1485,7 +1485,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Global Black",
-      "price": 42005,
+      "price": 42255,
       "photo": "assets/thumbs/VC559056.jpg"
     },
     {
@@ -1503,7 +1503,7 @@
       "type": "Truck",
       "color": "Molten Red Pearlcoat",
       "interiorColor": "Black",
-      "price": 66405,
+      "price": 66655,
       "photo": "assets/thumbs/VG367607.jpg"
     },
     {
@@ -1521,7 +1521,7 @@
       "type": "SUV",
       "color": "Fathom Blue Pearlcoat",
       "interiorColor": "Global Black",
-      "price": 41405,
+      "price": 41655,
       "photo": "assets/thumbs/V8165911.jpg"
     },
     {
@@ -1539,7 +1539,7 @@
       "type": "Truck",
       "color": "Serrano Green Metallic",
       "interiorColor": "Black",
-      "price": 46205,
+      "price": 46455,
       "photo": "assets/thumbs/VN556977.jpg"
     },
     {
@@ -1557,7 +1557,7 @@
       "type": "Van",
       "color": "Olive Green Pearlcoat",
       "interiorColor": "Black",
-      "price": 44005,
+      "price": 44255,
       "photo": "assets/thumbs/VR604334.jpg"
     },
     {
@@ -1593,7 +1593,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 43005,
+      "price": 43255,
       "photo": "assets/thumbs/TW333692.jpg"
     },
     {
@@ -1611,7 +1611,7 @@
       "type": "SUV",
       "color": "Hydro Blue Pearl Coat",
       "interiorColor": "Black",
-      "price": 38755,
+      "price": 39005,
       "photo": "assets/thumbs/VW571748.jpg"
     },
     {
@@ -1629,7 +1629,7 @@
       "type": "SUV",
       "color": "Earl Clearcoat (DISC)",
       "interiorColor": "Black",
-      "price": 39250,
+      "price": 39500,
       "photo": "assets/thumbs/VW571747.jpg"
     },
     {
@@ -1647,7 +1647,7 @@
       "type": "SUV",
       "color": "Sting-Gray Clearcoat",
       "interiorColor": "Global Black",
-      "price": 45255,
+      "price": 45505,
       "photo": "assets/thumbs/VC564529.jpg"
     },
     {
@@ -1665,7 +1665,7 @@
       "type": "Truck",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 47750,
+      "price": 48000,
       "photo": "assets/thumbs/VN556978.jpg"
     },
     {
@@ -1683,7 +1683,7 @@
       "type": "SUV",
       "color": "Sting-Gray Clearcoat",
       "interiorColor": "Global Black",
-      "price": 41505,
+      "price": 41755,
       "photo": "assets/thumbs/VC555402.jpg"
     },
     {
@@ -1701,7 +1701,7 @@
       "type": "Truck",
       "color": "Serrano Green Metallic",
       "interiorColor": "Black",
-      "price": 47755,
+      "price": 48005,
       "photo": "assets/thumbs/TN436172.jpg"
     },
     {
@@ -1719,7 +1719,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Global Black",
-      "price": 37255,
+      "price": 37505,
       "photo": "assets/thumbs/TC228121.jpg"
     },
     {
@@ -1737,7 +1737,7 @@
       "type": "Car",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 55755,
+      "price": 56005,
       "photo": "assets/thumbs/VR589071.jpg"
     },
     {
@@ -1755,7 +1755,7 @@
       "type": "Truck",
       "color": "Forged Blue Metallic",
       "interiorColor": "Black",
-      "price": 50505,
+      "price": 50755,
       "photo": "assets/thumbs/VN560208.jpg"
     },
     {
@@ -1791,7 +1791,7 @@
       "type": "Car",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 48755,
+      "price": 49005,
       "photo": "assets/thumbs/VR589058.jpg"
     },
     {
@@ -1809,7 +1809,7 @@
       "type": "Truck",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 44755,
+      "price": 45005,
       "photo": "assets/thumbs/TN404014.jpg"
     },
     {
@@ -1827,7 +1827,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 42005,
+      "price": 42255,
       "photo": "assets/thumbs/TW330179.jpg"
     },
     {
@@ -1845,7 +1845,7 @@
       "type": "SUV",
       "color": "Anvil Clear Coat",
       "interiorColor": "Black",
-      "price": 31755,
+      "price": 32005,
       "photo": "assets/thumbs/SW657046.jpg"
     },
     {
@@ -1863,7 +1863,7 @@
       "type": "Truck",
       "color": "Serrano Green Metallic",
       "interiorColor": "Black",
-      "price": 48505,
+      "price": 48755,
       "photo": "assets/thumbs/TN404018.jpg"
     },
     {
@@ -1881,7 +1881,7 @@
       "type": "SUV",
       "color": "White Knuckle Clearcoat",
       "interiorColor": "Red/Black/Ebony",
-      "price": 43755,
+      "price": 44005,
       "photo": "assets/thumbs/TC297351.jpg"
     },
     {
@@ -1899,7 +1899,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Black",
-      "price": 93255,
+      "price": 93505,
       "photo": "assets/thumbs/TS197424.jpg"
     },
     {
@@ -1917,7 +1917,7 @@
       "type": "Van",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 40005,
+      "price": 40255,
       "photo": "assets/thumbs/VR584739.jpg"
     },
     {
@@ -1935,7 +1935,7 @@
       "type": "SUV",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 27255,
+      "price": 27505,
       "photo": "assets/thumbs/TT284209.jpg"
     },
     {
@@ -1953,7 +1953,7 @@
       "type": "SUV",
       "color": "Black Clearcoat",
       "interiorColor": "Black",
-      "price": 19005,
+      "price": 19305,
       "photo": "assets/thumbs/GL146775.jpg"
     },
     {
@@ -1971,7 +1971,7 @@
       "type": "SUV",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Global Black",
-      "price": 34005,
+      "price": 34255,
       "photo": "assets/thumbs/TC214619.jpg"
     },
     {
@@ -1989,7 +1989,7 @@
       "type": "SUV",
       "color": "B5 Blue",
       "interiorColor": "Black",
-      "price": 39255,
+      "price": 39505,
       "photo": "assets/thumbs/TC273068.jpg"
     },
     {
@@ -2007,7 +2007,7 @@
       "type": "SUV",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Global Black",
-      "price": 35505,
+      "price": 35755,
       "photo": "assets/thumbs/TT273536.jpg"
     },
     {
@@ -2025,7 +2025,7 @@
       "type": "Truck",
       "color": "Forged Blue Metallic",
       "interiorColor": "Black",
-      "price": 46005,
+      "price": 46255,
       "photo": "assets/thumbs/T4184154.jpg"
     },
     {
@@ -2043,7 +2043,7 @@
       "type": "Truck",
       "color": "Bright White Clearcoat",
       "interiorColor": "Diesel Gray/Black",
-      "price": 53105,
+      "price": 53355,
       "photo": "assets/thumbs/TG309149.jpg"
     },
     {
@@ -2061,7 +2061,7 @@
       "type": "Truck",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 70005,
+      "price": 70255,
       "photo": "assets/thumbs/TG332651.jpg"
     },
     {
@@ -2079,7 +2079,7 @@
       "type": "Car",
       "color": "Sub-Zero",
       "interiorColor": "Black",
-      "price": 49755,
+      "price": 50005,
       "photo": "assets/thumbs/TR288233.jpg"
     },
     {
@@ -2097,7 +2097,7 @@
       "type": "Truck",
       "color": "Molten Red Pearlcoat",
       "interiorColor": "Black",
-      "price": 47005,
+      "price": 47255,
       "photo": "assets/thumbs/TN382156.jpg"
     },
     {
@@ -2115,7 +2115,7 @@
       "type": "Van",
       "color": "Diamond Black",
       "interiorColor": "Black",
-      "price": 41105,
+      "price": 41355,
       "photo": "assets/thumbs/VR558200.jpg"
     },
     {
@@ -2133,7 +2133,7 @@
       "type": "Truck",
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 47255,
+      "price": 49005,
       "photo": "assets/thumbs/T4174965.jpg"
     },
     {
@@ -2151,7 +2151,7 @@
       "type": "Van",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 43005,
+      "price": 43255,
       "photo": "assets/thumbs/VR558201.jpg"
     },
     {
@@ -2169,7 +2169,7 @@
       "type": "Truck",
       "color": "Serrano Green Metallic",
       "interiorColor": "Black",
-      "price": 46255,
+      "price": 46505,
       "photo": "assets/thumbs/TN382157.jpg"
     },
     {
@@ -2187,7 +2187,7 @@
       "type": "SUV",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Global Black",
-      "price": 39750,
+      "price": 40000,
       "photo": "assets/thumbs/T8563466.jpg"
     },
     {
@@ -2205,7 +2205,7 @@
       "type": "Car",
       "color": "Sub-Zero",
       "interiorColor": "Black",
-      "price": 47505,
+      "price": 47755,
       "photo": "assets/thumbs/TR280103.jpg"
     },
     {
@@ -2241,7 +2241,7 @@
       "type": "SUV",
       "color": "Silver Zynith",
       "interiorColor": "Global Black",
-      "price": 39905,
+      "price": 40155,
       "photo": "assets/thumbs/T8564687.jpg"
     },
     {
@@ -2259,7 +2259,7 @@
       "type": "SUV",
       "color": "Velvet Red Pearlcoat",
       "interiorColor": "Global Black",
-      "price": 36805,
+      "price": 37055,
       "photo": "assets/thumbs/T8563467.jpg"
     },
     {
@@ -2277,7 +2277,7 @@
       "type": "SUV",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 28005,
+      "price": 28255,
       "photo": "assets/thumbs/TT211165.jpg"
     },
     {
@@ -2295,7 +2295,7 @@
       "type": "Van",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 36755,
+      "price": 37005,
       "photo": "assets/thumbs/TR266134.jpg"
     },
     {
@@ -2313,7 +2313,7 @@
       "type": "Car",
       "color": "After Dark",
       "interiorColor": "Black",
-      "price": 49005,
+      "price": 49255,
       "photo": "assets/thumbs/TR245894.jpg"
     },
     {
@@ -2331,7 +2331,7 @@
       "type": "SUV",
       "color": "Black Clearcoat",
       "interiorColor": "Black",
-      "price": 32405,
+      "price": 32655,
       "photo": "assets/thumbs/TW266694.jpg"
     },
     {
@@ -2349,7 +2349,7 @@
       "type": "Truck",
       "color": "Forged Blue Metallic",
       "interiorColor": "Black",
-      "price": 46755,
+      "price": 47005,
       "photo": "assets/thumbs/TN281244.jpg"
     },
     {
@@ -2367,7 +2367,7 @@
       "type": "Truck",
       "color": "black clearcoat",
       "interiorColor": "Black",
-      "price": 39005,
+      "price": 39255,
       "photo": "assets/thumbs/TL152869A.jpg"
     },
     {
@@ -2385,7 +2385,7 @@
       "type": "Truck",
       "color": "Reign",
       "interiorColor": "Black",
-      "price": 39255,
+      "price": 39505,
       "photo": "assets/thumbs/TL158116.jpg"
     }
   ]
