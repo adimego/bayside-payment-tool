@@ -1,7 +1,7 @@
 // Recon board and vehicle page. Employees only.
 import {
   currentProfile, isSignedIn, isApprovedStaff, isAdmin, currentRoles, canViewRecon, canShop, canApprove,
-} from './staff.js';
+} from './staff.js?v=b9c7b43';
 import {
   listStores, listReconVehicles, getReconVehicle, listVehicleEvents, listVehicleItems, moveReconStage, addReconVehicle,
   listVehicleApprovals, listSalesWork, addWorkItem, updateWorkItem, removeWorkItem, completeWorkItem, decideWorkItem,
@@ -10,8 +10,8 @@ import {
   listArchivedVehicles, listVehicleQuotes, restoreReconVehicle, returnFromWholesale,
   listItemNotes, addItemNote, getMetricsStart, setMetricsStart,
   decideAllItems, completeAllItems, listItemCostRows, sendApprovalRequest,
-} from './recon.js';
-import { vehiclePhotoHtml } from './inventory.js';
+} from './recon.js?v=b9c7b43';
+import { vehiclePhotoHtml } from './inventory.js?v=b9c7b43';
 import {
   STAGES, ROLES, stageCounts, boardVehicles, pendingCountMap, timeInStage, vehicleTitle, stageIndex,
   moveAction, formatEastern, itemTotal, kindLabel, statusLabel, formatMoney, validateItemInput, filterSavedItems,
@@ -20,8 +20,8 @@ import {
   isArchived, archiveReason, archiveLeftAt, archiveVehicles, metricsAveragesLabel, maskCosts,
   workTotals, workTotalsByVehicle,
   stageLabel, storeText, vehicleHash, resolveStoreChoice, storeOptions, inStore, storeAddressLines,
-} from './recon-core.js';
-import { sharedQuoteUrl, customerFirstName } from './share.js';
+} from './recon-core.js?v=b9c7b43';
+import { sharedQuoteUrl, customerFirstName } from './share.js?v=b9c7b43';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

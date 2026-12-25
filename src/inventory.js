@@ -1,6 +1,6 @@
 // Inventory helpers: website links, similar vehicles, payment-goal finder.
-import { buildQuote, maxVautoPriceForPayment } from './quote.js';
-import { cleanPhotoUrl } from './vauto-parse.js';
+import { buildQuote, maxVautoPriceForPayment } from './quote.js?v=b9c7b43';
+import { cleanPhotoUrl } from './vauto-parse.js?v=b9c7b43';
 
 export const SITE = 'https://www.baysidecdjrva.com';
 
