@@ -4,6 +4,7 @@
 -- so everything it does is rolled back (including the queued emails). Safe to re-run.
 do $do$
 declare
+  saved_before bigint;
   adm uuid; ua uuid; ub uuid; uc uuid; ud uuid;
   w1 uuid; w2 uuid; w3 uuid; w4 uuid;
   ia uuid; ib uuid; ic uuid; ix uuid; iy uuid; iz uuid; iq uuid; isaved uuid;
@@ -145,10 +146,11 @@ begin
 
   -- Saved items: copy is independent, permissions ---------------------------------------------
   isaved := pg_temp.val('authenticated', ua, 'insert into public.recon_saved_items (description, kind, parts_cost, labor_cost) values (''Cabin air filter'', ''recommended'', 28, 25) returning id')::uuid;
+  saved_before := (select count(*) from public.recon_saved_items) - 1;
   insert into res (label, expect, outcome) values
     ('Shop creates a saved item', 'true', (isaved is not null)::text),
     ('Sales cannot create a saved item', 'ERR 42501', pg_temp.try('authenticated', uc, 'insert into public.recon_saved_items (description) values (''x'')')),
-    ('Approver can read saved items', '1', pg_temp.val('authenticated', ub, 'select count(*) from public.recon_saved_items')),
+    ('Approver can read saved items', (saved_before + 1)::text, pg_temp.val('authenticated', ub, 'select count(*) from public.recon_saved_items')),
     ('Sales cannot read saved items', '0', pg_temp.val('authenticated', uc, 'select count(*) from public.recon_saved_items')),
     ('Shop edits a saved item', 'ok', pg_temp.try('authenticated', ua, format('update public.recon_saved_items set parts_cost = 30 where id = %L', isaved)));
   ix := pg_temp.val('authenticated', ua, format('select public.recon_add_item(%L,%L,%L,30,25)->>''id''', w1, 'Cabin air filter', 'recommended'))::uuid;
