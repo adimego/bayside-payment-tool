@@ -574,7 +574,21 @@ function renderCustomQuote(params) {
 }
 
 // ---------- router ----------
+// Recon moved to its own site. Old #/recon links (including ?store=) go to the same page there.
+const RECON_SITE_URL = 'https://adimego.github.io/bayside-recon/';
+function reconRedirectTarget(hash) {
+  const h = String(hash || '');
+  const path = h.replace(/^#/, '').split('?')[0];
+  if (path !== '/recon' && !path.startsWith('/recon/')) return null;
+  return RECON_SITE_URL + h;
+}
+
 function route() {
+  const reconTarget = reconRedirectTarget(location.hash);
+  if (reconTarget) {
+    location.replace(reconTarget);
+    return;
+  }
   updateStaffNav();
   const shareSlug = parseShareSlug(location.hash, location.search);
   const hashPathEarly = (location.hash.replace(/^#/, '') || '/').split('?')[0];
