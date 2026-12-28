@@ -58,9 +58,9 @@ LOOKBACK_DAYS = 2
 # cdjr-va keeps the original paths, so the public site stays CDJR VA only.
 # Thumbnails for other stores live in assets/thumbs/<code>/ so stock numbers
 # can never collide across stores.
-# To add KIA or CDJR MD later, add an entry here once Adam
-# creates that store's vAuto report, and add its file to the workflow and the
-# database sync.
+# To add KIA later, add an entry here once Adam
+# creates that store's vAuto report, and add a row to private.recon_store_feeds.
+# The workflow already stages every data/inventory-*.json file.
 STORES = [
     {
         'code': 'cdjr-va',
@@ -88,6 +88,15 @@ STORES = [
         'state': os.path.join(ROOT, 'data', 'vauto-import-state-prince-frederick.json'),
         'thumbs': os.path.join(ROOT, 'assets', 'thumbs', 'prince-frederick'),
         'photo_prefix': 'assets/thumbs/prince-frederick',
+    },
+    {
+        'code': 'cdjr-md',
+        'label': 'CDJR MD',
+        'subject': re.compile(r'^AI Inventory Feed - CDJR MD\b', re.I),
+        'inventory': os.path.join(ROOT, 'data', 'inventory-cdjr-md.json'),
+        'state': os.path.join(ROOT, 'data', 'vauto-import-state-cdjr-md.json'),
+        'thumbs': os.path.join(ROOT, 'assets', 'thumbs', 'cdjr-md'),
+        'photo_prefix': 'assets/thumbs/cdjr-md',
     },
 ]
 STORE_BY_CODE = {s['code']: s for s in STORES}

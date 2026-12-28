@@ -39,6 +39,25 @@ class StoreSubjects(unittest.TestCase):
         self.assertTrue(pf['thumbs'].endswith('assets/thumbs/prince-frederick'))
         self.assertEqual(pf['photo_prefix'], 'assets/thumbs/prince-frederick')
 
+    def test_cdjr_md_matches_only_cdjr_md(self):
+        md = 'AI Inventory Feed - CDJR MD - Bayside Chrysler Dodge Jeep Ram Annapolis - PDF'
+        folded = 'AI Inventory Feed - CDJR MD - Bayside Chrysler Dodge Jeep Ram\r\n Annapolis - PDF'
+        self.assertTrue(matches('cdjr-md', md))
+        self.assertTrue(matches('cdjr-md', folded))
+        self.assertFalse(matches('cdjr-md', 'AI Inventory Feed - Bayside Chrysler Dodge Jeep RAM - PDF'))
+        self.assertFalse(matches('cdjr-md', 'AI Inventory Feed - Ford - Bayside Ford - PDF'))
+        self.assertFalse(matches('cdjr-md', 'AI Inventory Feed - PF - Bayside Pre-Owned Prince Frederick - PDF'))
+        for other in ('cdjr-va', 'ford', 'prince-frederick'):
+            self.assertFalse(matches(other, md))
+            self.assertFalse(matches(other, folded))
+
+    def test_cdjr_md_outputs(self):
+        md = importer.STORE_BY_CODE['cdjr-md']
+        self.assertTrue(md['inventory'].endswith('data/inventory-cdjr-md.json'))
+        self.assertTrue(md['state'].endswith('data/vauto-import-state-cdjr-md.json'))
+        self.assertTrue(md['thumbs'].endswith('assets/thumbs/cdjr-md'))
+        self.assertEqual(md['photo_prefix'], 'assets/thumbs/cdjr-md')
+
     def test_store_outputs_are_separate(self):
         cdjr = importer.STORE_BY_CODE['cdjr-va']
         ford = importer.STORE_BY_CODE['ford']
