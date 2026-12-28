@@ -9,8 +9,11 @@ import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts";
 const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "baysidekg@gmail.com";
 const GMAIL_APP_PASSWORD = (Deno.env.get("GMAIL_APP_PASSWORD") ?? "").replaceAll(" ", "");
 const HOOK_SECRET = Deno.env.get("NOTIFY_PENDING_STAFF_SECRET") ?? "";
-const FROM_NAME = "Bayside Pricing Tool";
-const SITE_URL = "https://adimego.github.io/bayside-payment-tool";
+const FROM_NAME = "Bayside Recon";
+// Recon now lives on its own site. Links the database builds still point at the
+// payment tool, so they are rewritten to the Recon site before the email goes out.
+const SITE_URL = "https://adimego.github.io/bayside-recon";
+const OLD_SITE_URL = "https://adimego.github.io/bayside-payment-tool";
 const QUEUE_URL = `${SITE_URL}/#/recon/approvals`;
 const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
 // Recon alerts are email only. Carrier email-to-text gateways are never recipients.
@@ -84,7 +87,8 @@ function vehicleTitle(body: {
 
 function vehicleUrl(body: { vehicle_url?: string; stock?: string }): string {
   const given = (body.vehicle_url || "").trim();
-  if (given.startsWith("https://adimego.github.io/bayside-payment-tool/")) return given;
+  if (given.startsWith(`${SITE_URL}/`)) return given;
+  if (given.startsWith(`${OLD_SITE_URL}/#/recon`)) return SITE_URL + given.slice(OLD_SITE_URL.length);
   const stock = (body.stock || "").trim();
   if (!stock) return `${SITE_URL}/#/recon`;
   return `${SITE_URL}/#/recon/vehicle/${encodeURIComponent(stock)}`;

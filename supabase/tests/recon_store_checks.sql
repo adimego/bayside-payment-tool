@@ -7,7 +7,7 @@ declare
   adm uuid; ua uuid; ub uuid; uc uuid; ud uuid;
   va1 uuid; vdup1 uuid; vf1 uuid; vdup2 uuid; vf2 uuid;
   fi uuid; fi2 uuid; isaved uuid; vf3 uuid;
-  n bigint; s text; m jsonb; payload jsonb; before_va bigint; after_va bigint;
+  n bigint; s text; m jsonb; payload jsonb; before_va bigint; after_va bigint; before_s3 bigint;
   ea text; eb text; ed text; feed jsonb;
 begin
   execute $f$
@@ -228,21 +228,23 @@ begin
   -- The sync works per store --------------------------------------------------------------------
   perform set_config('request.jwt.claims', '', true);
   select count(*) into before_va from public.recon_vehicles where store_id = 1;
+  -- Store 3 (KIA) now has live vehicles, so compare against its count before the test sync.
+  select count(*) into before_s3 from public.recon_vehicles where store_id = 3;
   select jsonb_build_object('vehicles', jsonb_agg(jsonb_build_object('stock', 'SYNC-' || g, 'condition', 'Used', 'vin', 'VIN' || g, 'year', 2020, 'make', 'Ford', 'model', 'Edge', 'trim', 'SE')
                                         || case when g = 1 then jsonb_build_object('stock', 'ST-VA') else '{}'::jsonb end))
     into feed from generate_series(1, 22) g;
   m := private.sync_recon_from_json(feed, 'vauto', 20, 3);
   select count(*) into after_va from public.recon_vehicles where store_id = 1;
   insert into res (label, expect, outcome) values
-    ('A sync for store 3 adds its units to store 3', '22', (select count(*)::text from public.recon_vehicles where store_id = 3)),
+    ('A sync for store 3 adds its units to store 3', '22', (select (count(*) - before_s3)::text from public.recon_vehicles where store_id = 3)),
     ('A sync for store 3 does not touch CDJR VA', 'true', (before_va = after_va)::text),
     ('A feed stock matching another store''s stock is a separate vehicle', '2', (select count(*)::text from public.recon_vehicles where stock = 'ST-VA')),
     ('The CDJR VA vehicle with that stock was not changed', 'New Arrival/1', (select stage || '/' || store_id from public.recon_vehicles where id = va1)),
-    ('A feed with no store given is not applied to store 3', 'true', (select count(*) = 22 from public.recon_vehicles where store_id = 3));
+    ('A feed with no store given is not applied to store 3', 'true', (select count(*) = before_s3 + 22 from public.recon_vehicles where store_id = 3));
   m := private.sync_recon_from_json(feed, 'vauto');
   insert into res (label, expect, outcome) values
     ('The default sync still feeds CDJR VA', '21', (select count(*)::text from public.recon_vehicles where store_id = 1 and stock like 'SYNC-%')),
-    ('Store 3 units stay in store 3 after the CDJR VA sync', '22', (select count(*)::text from public.recon_vehicles where store_id = 3)),
+    ('Store 3 units stay in store 3 after the CDJR VA sync', '22', (select (count(*) - before_s3)::text from public.recon_vehicles where store_id = 3)),
     ('The CDJR VA sync leaves Ford vehicles alone', 'true', (select bool_and(archived_at is null) from public.recon_vehicles where store_id = 2)::text);
 
   -- Wholesale is sticky -------------------------------------------------------------------

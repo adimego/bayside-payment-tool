@@ -12,7 +12,7 @@ const GMAIL_USER = Deno.env.get("GMAIL_USER") ?? "baysidekg@gmail.com";
 const GMAIL_APP_PASSWORD = (Deno.env.get("GMAIL_APP_PASSWORD") ?? "").replaceAll(" ", "");
 const HOOK_SECRET = Deno.env.get("NOTIFY_PENDING_STAFF_SECRET") ?? "";
 const FROM_NAME = "Bayside Pricing Tool";
-const ADMIN_URL = "https://adimego.github.io/bayside-payment-tool/#/admin";
+const ADMIN_URL = "https://adimego.github.io/bayside-recon/#/admin";
 
 function timingSafeEqual(a: string, b: string): boolean {
   const enc = new TextEncoder();
