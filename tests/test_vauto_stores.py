@@ -58,6 +58,23 @@ class StoreSubjects(unittest.TestCase):
         self.assertTrue(md['thumbs'].endswith('assets/thumbs/cdjr-md'))
         self.assertEqual(md['photo_prefix'], 'assets/thumbs/cdjr-md')
 
+    def test_kia_matches_only_kia(self):
+        kia = 'AI Inventory Feed - KIA - Kia of Waldorf - PDF'
+        self.assertTrue(matches('kia', kia))
+        self.assertFalse(matches('kia', 'AI Inventory Feed - Bayside Chrysler Dodge Jeep RAM - PDF'))
+        self.assertFalse(matches('kia', 'AI Inventory Feed - Ford - Bayside Ford - PDF'))
+        self.assertFalse(matches('kia', 'AI Inventory Feed - PF - Bayside Pre-Owned Prince Frederick - PDF'))
+        self.assertFalse(matches('kia', 'AI Inventory Feed - CDJR MD - Bayside Chrysler Dodge Jeep Ram Annapolis - PDF'))
+        for other in ('cdjr-va', 'ford', 'prince-frederick', 'cdjr-md'):
+            self.assertFalse(matches(other, kia))
+
+    def test_kia_outputs(self):
+        kia = importer.STORE_BY_CODE['kia']
+        self.assertTrue(kia['inventory'].endswith('data/inventory-kia.json'))
+        self.assertTrue(kia['state'].endswith('data/vauto-import-state-kia.json'))
+        self.assertTrue(kia['thumbs'].endswith('assets/thumbs/kia'))
+        self.assertEqual(kia['photo_prefix'], 'assets/thumbs/kia')
+
     def test_store_outputs_are_separate(self):
         cdjr = importer.STORE_BY_CODE['cdjr-va']
         ford = importer.STORE_BY_CODE['ford']

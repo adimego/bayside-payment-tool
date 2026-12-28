@@ -135,7 +135,7 @@ function inventoryByStock(inventory) {
 
 // Recon photo feeds by store code. CDJR VA uses the public inventory passed in;
 // other stores load their own Recon-only feed. A store missing here shows no photo.
-const STORE_PHOTO_FEEDS = { ford: 'data/inventory-ford.json', 'prince-frederick': 'data/inventory-prince-frederick.json', 'cdjr-md': 'data/inventory-cdjr-md.json' };
+const STORE_PHOTO_FEEDS = { ford: 'data/inventory-ford.json', 'prince-frederick': 'data/inventory-prince-frederick.json', 'cdjr-md': 'data/inventory-cdjr-md.json', kia: 'data/inventory-kia.json' };
 const storePhotoMaps = {};
 
 async function loadStorePhotos() {
