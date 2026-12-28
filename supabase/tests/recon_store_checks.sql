@@ -78,7 +78,7 @@ begin
   insert into res (label, expect, outcome) values
     ('Five stores exist with CDJR VA first', 'cdjr-va/5', (select (select code from public.stores order by id limit 1) || '/' || count(*) from public.stores)),
     ('Recon vehicles outside CDJR VA belong to a store with its own feed (Ford)', '0', (select count(*)::text from public.recon_vehicles where store_id <> 1 and store_id not in (select store_id from private.recon_store_feeds) and stock not like 'ST-%' and stock not like 'FORD-%')),
-    ('Store feeds are set up for CDJR VA and Ford', 'cdjr-va=data/inventory.json,ford=data/inventory-ford.json', (select string_agg(s.code || '=' || f.json_path, ',' order by f.store_id) from private.recon_store_feeds f join public.stores s on s.id = f.store_id)),
+    ('Store feeds are set up for CDJR VA, Ford, and Prince Frederick', 'cdjr-va=data/inventory.json,ford=data/inventory-ford.json,prince-frederick=data/inventory-prince-frederick.json', (select string_agg(s.code || '=' || f.json_path, ',' order by f.store_id) from private.recon_store_feeds f join public.stores s on s.id = f.store_id)),
     ('Every profile was backfilled with CDJR VA access', '0', (select count(*)::text from public.profiles p where not exists (select 1 from public.user_stores us where us.user_id = p.id and us.store_id = 1) and p.id not in (ua, ub, uc, ud)));
 
   va1 := pg_temp.val('authenticated', ua, $q$select public.recon_add_vehicle('ST-VA', null, 2024, 'Ram', '1500', 'Tradesman')->>'id'$q$)::uuid;
