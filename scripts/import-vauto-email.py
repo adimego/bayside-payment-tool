@@ -50,10 +50,38 @@ from vauto_pdf import (  # noqa: E402
 GMAIL_IMAP = 'imap.gmail.com'
 GMAIL_PORT = 993
 PROCESSED_LABEL = 'vAuto-imported'
-STATE_PATH = os.path.join(ROOT, 'data', 'vauto-import-state.json')
-INVENTORY_PATH = os.path.join(ROOT, 'data', 'inventory.json')
-THUMBS_DIR = os.path.join(ROOT, 'assets', 'thumbs')
 LOOKBACK_DAYS = 2
+
+# One entry per store feed. Each store reads only emails whose subject matches
+# its pattern, writes its own inventory file, and keeps its own import state,
+# so one store's report can never land in another store's file.
+# cdjr-va keeps the original paths, so the public site stays CDJR VA only.
+# Thumbnails for other stores live in assets/thumbs/<code>/ so stock numbers
+# can never collide across stores.
+# To add KIA, Prince Frederick, or CDJR MD later, add an entry here once Adam
+# creates that store's vAuto report, and add its file to the workflow and the
+# database sync.
+STORES = [
+    {
+        'code': 'cdjr-va',
+        'label': 'CDJR VA',
+        'subject': re.compile(r'^AI Inventory Feed - Bayside Chrysler Dodge Jeep RAM\b', re.I),
+        'inventory': os.path.join(ROOT, 'data', 'inventory.json'),
+        'state': os.path.join(ROOT, 'data', 'vauto-import-state.json'),
+        'thumbs': os.path.join(ROOT, 'assets', 'thumbs'),
+        'photo_prefix': 'assets/thumbs',
+    },
+    {
+        'code': 'ford',
+        'label': 'Ford',
+        'subject': re.compile(r'^AI Inventory Feed - Ford\b', re.I),
+        'inventory': os.path.join(ROOT, 'data', 'inventory-ford.json'),
+        'state': os.path.join(ROOT, 'data', 'vauto-import-state-ford.json'),
+        'thumbs': os.path.join(ROOT, 'assets', 'thumbs', 'ford'),
+        'photo_prefix': 'assets/thumbs/ford',
+    },
+]
+STORE_BY_CODE = {s['code']: s for s in STORES}
 
 
 def log(msg):
@@ -81,7 +109,8 @@ def decode_header_value(raw):
     return ''.join(out)
 
 
-def current_inventory_count():
+def current_inventory_count(store=None):
+    INVENTORY_PATH = (store or STORE_BY_CODE['cdjr-va'])['inventory']
     if not os.path.exists(INVENTORY_PATH):
         return 0
     inv = json.load(open(INVENTORY_PATH))
@@ -105,7 +134,8 @@ def safety_abort(old_count, new_count):
     return None
 
 
-def load_state():
+def load_state(store=None):
+    STATE_PATH = (store or STORE_BY_CODE['cdjr-va'])['state']
     if not os.path.exists(STATE_PATH):
         return {}
     try:
@@ -114,7 +144,8 @@ def load_state():
         return {}
 
 
-def save_state(state):
+def save_state(state, store=None):
+    STATE_PATH = (store or STORE_BY_CODE['cdjr-va'])['state']
     os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
     with open(STATE_PATH, 'w', encoding='utf-8') as f:
         json.dump(state, f, indent=2)
@@ -141,12 +172,16 @@ def run_node_import(report_path, out_path, thumbs_dir):
     return json.load(open(out_path))
 
 
-def import_report_file(path, *, work_dir, apply):
+def import_report_file(path, *, work_dir, apply, store=None):
     """Parse a report into a new inventory + thumbs in work_dir.
 
     If apply is True, copy the result onto data/inventory.json and assets/thumbs.
     Returns (inventory, source_label).
     """
+    store = store or STORE_BY_CODE['cdjr-va']
+    INVENTORY_PATH = store['inventory']
+    THUMBS_DIR = store['thumbs']
+    PHOTO_PREFIX = store['photo_prefix']
     ext = os.path.splitext(path)[1].lower()
     tmp_inv = os.path.join(work_dir, 'inventory.json')
     tmp_thumbs = os.path.join(work_dir, 'thumbs')
@@ -179,7 +214,7 @@ def import_report_file(path, *, work_dir, apply):
                 v.pop('photo', None)
             else:
                 # Point at the live path, not the work dir.
-                v['photo'] = f"assets/thumbs/{v['stock']}.jpg"
+                v['photo'] = f"{PHOTO_PREFIX}/{v['stock']}.jpg"
         if parsed.get('title_date'):
             source = f"vAuto AI Inventory Feed ({parsed['title_date']})"
         else:
@@ -199,7 +234,7 @@ def import_report_file(path, *, work_dir, apply):
         # Keep existing photos for remaining stocks; only drop those that left.
         remove_orphan_thumbs(tmp_thumbs, stocks)
         for v in inv['vehicles']:
-            rel = f"assets/thumbs/{v['stock']}.jpg"
+            rel = f"{PHOTO_PREFIX}/{v['stock']}.jpg"
             if os.path.exists(os.path.join(tmp_thumbs, f"{v['stock']}.jpg")):
                 if not v.get('photo'):
                     v['photo'] = rel
@@ -407,7 +442,7 @@ def already_imported(message_id, processed_id):
     return bool(mid and pid and mid == pid)
 
 
-def find_latest_report(user, password, since_days, work_dir, processed_id=None):
+def find_latest_report(user, password, since_days, work_dir, processed_id=None, store=None):
     client = connect_imap(user, password)
     try:
         typ, dat = client.select('INBOX', readonly=True)
@@ -423,6 +458,9 @@ def find_latest_report(user, password, since_days, work_dir, processed_id=None):
                 continue
             mid = (msg.get('Message-ID') or '').strip()
             already = already_imported(mid, processed_id)
+            subject = decode_header_value(msg.get('Subject'))
+            if store is not None and not store['subject'].search(subject.strip()):
+                continue
             atts = list(iter_attachments(msg))
             if not atts:
                 continue
@@ -433,7 +471,7 @@ def find_latest_report(user, password, since_days, work_dir, processed_id=None):
                 'labels': labels,
                 'already': already,
                 'atts': atts,
-                'subject': decode_header_value(msg.get('Subject')),
+                'subject': subject,
                 'date': msg.get('Date') or '',
                 'message_id': mid,
                 'sort': message_sort_key(msg, uid),
@@ -455,9 +493,70 @@ def find_latest_report(user, password, since_days, work_dir, processed_id=None):
             pass
 
 
+def state_record(report, inv, status):
+    return {
+        'messageId': report['message_id'],
+        'importedAt': datetime.now(timezone.utc).isoformat(),
+        'subject': report['subject'],
+        'sentAt': report['date'],
+        'filename': report['filename'],
+        'count': inv['count'],
+        'status': status,
+    }
+
+
+def import_store(store, user, password, since_days, work_dir, apply):
+    """Import one store's newest matching report. Returns 'imported', 'no change',
+    'no report', 'already', or 'abort: ...'. Never raises for a safety abort."""
+    label = store['label']
+    store_work = os.path.join(work_dir, store['code'])
+    os.makedirs(store_work, exist_ok=True)
+    state = load_state(store)
+    report = find_latest_report(
+        user, password, since_days, store_work,
+        processed_id=state.get('messageId'),
+        store=store,
+    )
+    if report is None:
+        log(f'[{label}] no report')
+        return 'no report'
+    if report['already']:
+        log(f"[{label}] already imported {report.get('filename') or report.get('subject') or 'report'}")
+        return 'already'
+
+    log(f"[{label}] Using {report['filename']} from \"{report['subject']}\" ({report['date']})")
+    try:
+        inv, source, status = import_report_file(report['report_path'], work_dir=store_work, apply=apply, store=store)
+    except SystemExit as e:
+        if e.code and not isinstance(e.code, int):
+            log(f'[{label}] {e.code}')
+            return str(e.code)
+        raise
+    if status == 'no change':
+        log(f'[{label}] no change')
+        if apply:
+            save_state(state_record(report, inv, 'no change'), store)
+            try:
+                mark_processed(user, password, report['uid'])
+            except Exception as e:
+                log(f'warning: could not label processed message: {e}')
+        return 'no change'
+
+    log(f"[{label}] imported {inv['count']} vehicles from {source}")
+    if apply:
+        save_state(state_record(report, inv, 'imported'), store)
+        try:
+            mark_processed(user, password, report['uid'])
+        except Exception as e:
+            log(f'warning: could not label processed message: {e}')
+    return 'imported'
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--file', default=None, help='import this report instead of checking Gmail')
+    ap.add_argument('--store', default='cdjr-va', choices=sorted(STORE_BY_CODE), help='store for --file (default cdjr-va)')
+    ap.add_argument('--only-store', default=None, choices=sorted(STORE_BY_CODE), help='check Gmail for this store only')
     ap.add_argument('--since-days', type=int, default=LOOKBACK_DAYS)
     ap.add_argument('--dry-run', action='store_true', help='parse and safety-check, but do not write')
     args = ap.parse_args()
@@ -467,8 +566,9 @@ def main():
     work_dir = tempfile.mkdtemp(prefix='vauto-import-')
     try:
         if args.file:
-            log(f'Importing from file {args.file}')
-            inv, source, status = import_report_file(os.path.abspath(args.file), work_dir=work_dir, apply=apply)
+            store = STORE_BY_CODE[args.store]
+            log(f"[{store['label']}] Importing from file {args.file}")
+            inv, source, status = import_report_file(os.path.abspath(args.file), work_dir=work_dir, apply=apply, store=store)
             if status == 'no change':
                 log('no change')
                 set_github_output('imported', 'no')
@@ -483,63 +583,28 @@ def main():
             log('error: GMAIL_USER and GMAIL_APP_PASSWORD are required unless --file is set')
             return 1
 
-        state = load_state()
-        try:
-            report = find_latest_report(
-                user, password, args.since_days, work_dir,
-                processed_id=state.get('messageId'),
-            )
-        except imaplib.IMAP4.error as e:
-            log(f'IMAP error: {e}')
-            return 1
-
-        if report is None:
-            log('no report')
-            set_github_output('imported', 'no')
-            return 0
-        if report['already']:
-            log(f"already imported {report.get('filename') or report.get('subject') or 'report'}")
-            set_github_output('imported', 'no')
-            return 0
-
-        log(f"Using {report['filename']} from \"{report['subject']}\" ({report['date']})")
-        inv, source, status = import_report_file(report['report_path'], work_dir=work_dir, apply=apply)
-        if status == 'no change':
-            log('no change')
-            if apply:
-                save_state({
-                    'messageId': report['message_id'],
-                    'importedAt': datetime.now(timezone.utc).isoformat(),
-                    'subject': report['subject'],
-                    'sentAt': report['date'],
-                    'filename': report['filename'],
-                    'count': inv['count'],
-                    'status': 'no change',
-                })
-                try:
-                    mark_processed(user, password, report['uid'])
-                except Exception as e:
-                    log(f'warning: could not label processed message: {e}')
-            set_github_output('imported', 'no')
-            return 0
-
-        log(f"imported {inv['count']} vehicles from {source}")
-        if apply:
-            save_state({
-                'messageId': report['message_id'],
-                'importedAt': datetime.now(timezone.utc).isoformat(),
-                'subject': report['subject'],
-                'sentAt': report['date'],
-                'filename': report['filename'],
-                'count': inv['count'],
-                'status': 'imported',
-            })
+        stores = [STORE_BY_CODE[args.only_store]] if args.only_store else STORES
+        any_imported = False
+        failed = False
+        for store in stores:
             try:
-                mark_processed(user, password, report['uid'])
+                status = import_store(store, user, password, args.since_days, work_dir, apply)
+            except imaplib.IMAP4.error as e:
+                log(f"[{store['label']}] IMAP error: {e}")
+                failed = True
+                continue
             except Exception as e:
-                log(f'warning: could not label processed message: {e}')
-        set_github_output('imported', 'yes' if apply else 'no')
-        return 0
+                log(f"[{store['label']}] error: {e}")
+                failed = True
+                continue
+            if status == 'imported':
+                any_imported = True
+            elif status.startswith('abort'):
+                failed = True
+        set_github_output('imported', 'yes' if (apply and any_imported) else 'no')
+        # A store that aborted still fails the job (as before), but only after the
+        # other stores have been imported, and the workflow commits what changed.
+        return 1 if failed else 0
     finally:
         shutil.rmtree(work_dir, ignore_errors=True)
 

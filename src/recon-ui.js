@@ -133,9 +133,30 @@ function inventoryByStock(inventory) {
   return new Map((inventory || []).map((v) => [String(v.stock), v]));
 }
 
+// Recon photo feeds by store code. CDJR VA uses the public inventory passed in;
+// other stores load their own Recon-only feed. A store missing here shows no photo.
+const STORE_PHOTO_FEEDS = { ford: 'data/inventory-ford.json' };
+const storePhotoMaps = {};
+
+async function loadStorePhotos() {
+  await Promise.all(Object.entries(STORE_PHOTO_FEEDS).map(async ([code, url]) => {
+    if (storePhotoMaps[code] || !ctx.stores.some((s) => s.code === code)) return;
+    try {
+      const res = await fetch(url, { cache: 'no-cache' });
+      if (!res.ok) return;
+      const data = await res.json();
+      storePhotoMaps[code] = inventoryByStock(data.vehicles);
+    } catch {
+      // Photos are optional; the card shows the placeholder.
+    }
+  }));
+}
+
 function photoFor(v, invMap) {
-  // The inventory feed belongs to CDJR VA only; another store's stock number must not borrow its photo.
-  const inv = storeOf(v)?.code === 'cdjr-va' ? invMap.get(String(v.stock)) : null;
+  // Each store only uses its own feed, so another store's stock number never borrows a photo.
+  const code = storeOf(v)?.code;
+  const map = code === 'cdjr-va' ? invMap : storePhotoMaps[code];
+  const inv = map ? map.get(String(v.stock)) : null;
   return vehiclePhotoHtml(inv || { year: v.year, make: v.make, model: v.model, trim: v.trim_level }, { className: 'vthumb' });
 }
 
@@ -143,6 +164,7 @@ export async function renderRecon(app, parts = [], getInventory = () => []) {
   document.body.classList.remove('sheet');
   if (!gate(app)) return;
   const storeErr = await loadStores();
+  if (!storeErr && ctx.stores.length) await loadStorePhotos();
   if (storeErr || !ctx.stores.length) {
     app.innerHTML = `<div class="card"><h1>Recon</h1><p>${storeErr ? esc(storeErr.message || 'Could not load your stores.') : 'You are not assigned to a store yet. Ask an admin to assign you to one.'}</p></div>`;
     return;

@@ -87,7 +87,8 @@ export function cleanPhotoUrl(v) {
   if (!s) return null;
   if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s;
   if (/^http:\/\/[^\s"'<>]+$/i.test(s)) return 'https://' + s.slice(7);
-  if (/^assets\/thumbs\/[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/i.test(s)) return s;
+  // Other stores keep their thumbs in assets/thumbs/<store>/ so stock numbers cannot collide.
+  if (/^assets\/thumbs\/(?:[a-z0-9-]+\/)?[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/i.test(s)) return s;
   return null;
 }
 

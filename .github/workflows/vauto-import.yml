@@ -42,24 +42,26 @@ jobs:
         run: python3 scripts/import-vauto-email.py
 
       - name: Test
-        if: steps.import.outputs.imported == 'yes'
+        if: always() && steps.import.outputs.imported == 'yes'
         run: |
           node --test
           python3 -m unittest discover -s tests -p 'test_*.py'
 
       - name: Commit inventory
-        if: steps.import.outputs.imported == 'yes'
+        if: always() && steps.import.outputs.imported == 'yes'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add data/inventory.json data/vauto-import-state.json assets/thumbs
+          # Other store feeds (Recon only), each with its own state file.
+          git add data/inventory-ford.json data/vauto-import-state-ford.json 2>/dev/null || true
           DATE=$(date -u +%Y-%m-%d)
           git diff --cached --quiet && echo "Nothing to commit" && exit 0
           git commit -m "Inventory update $DATE"
           git push origin HEAD:main
 
       - name: Deploy to GitHub Pages
-        if: steps.import.outputs.imported == 'yes'
+        if: always() && steps.import.outputs.imported == 'yes'
         run: |
           V="$(git rev-parse --short=7 HEAD)"
           sed -i -E "s#(from '\./[A-Za-z0-9_-]+\.js)'#\1?v=$V'#g" src/*.js

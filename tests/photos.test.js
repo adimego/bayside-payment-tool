@@ -61,3 +61,9 @@ test('every inventory photo points at a thumbnail file that exists', () => {
     assert.ok(existsSync(new URL(`../${v.photo}`, import.meta.url)), v.photo);
   }
 });
+
+test('cleanPhotoUrl allows per-store thumb folders but not deeper paths', () => {
+  assert.equal(cleanPhotoUrl('assets/thumbs/ford/TED56906.jpg'), 'assets/thumbs/ford/TED56906.jpg');
+  assert.equal(cleanPhotoUrl('assets/thumbs/ford/../VG406032.jpg'), null);
+  assert.equal(cleanPhotoUrl('assets/thumbs/a/b/c.jpg'), null);
+});
