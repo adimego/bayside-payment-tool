@@ -1,8 +1,25 @@
 {
-  "generatedAt": "2026-12-28T20:27:14.675Z",
-  "source": "vAuto AI Inventory Feed (Monday, December 28, 2026)",
-  "count": 145,
+  "generatedAt": "2026-12-29T12:09:53.719Z",
+  "source": "vAuto AI Inventory Feed (Tuesday, December 29, 2026)",
+  "count": 144,
   "vehicles": [
+    {
+      "stock": "PN628520",
+      "vin": "1C6SRFHT2PN628520",
+      "name": "2023 Ram 1500 Limited",
+      "year": 2023,
+      "make": "Ram",
+      "model": "1500",
+      "trim": "Limited",
+      "condition": "Used",
+      "certified": false,
+      "odometer": 63541,
+      "body": "4D Crew Cab",
+      "type": "Truck",
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Black",
+      "price": 40000
+    },
     {
       "stock": "VG427554",
       "vin": "3C63RRRL8VG427554",
@@ -18,7 +35,7 @@
       "type": "Truck",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 104960
+      "price": 91000
     },
     {
       "stock": "VG427553",
@@ -35,7 +52,7 @@
       "type": "Truck",
       "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 105405
+      "price": 90500
     },
     {
       "stock": "GC179216",
@@ -52,7 +69,7 @@
       "type": "Car",
       "color": "Cayenne Red",
       "interiorColor": "Charcoal",
-      "price": 8500,
+      "price": 7750,
       "photo": "assets/thumbs/cdjr-md/GC179216.jpg"
     },
     {
@@ -70,7 +87,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 34425
+      "price": 32000
     },
     {
       "stock": "H7140042",
@@ -105,7 +122,7 @@
       "type": "SUV",
       "color": "Joose",
       "interiorColor": "Black",
-      "price": 36000,
+      "price": 35325,
       "photo": "assets/thumbs/cdjr-md/SW614585A.jpg"
     },
     {
@@ -234,23 +251,6 @@
       "photo": "assets/thumbs/cdjr-md/VL556528.jpg"
     },
     {
-      "stock": "V8190390",
-      "vin": "1C4RJKBR4V8190390",
-      "name": "2027 Jeep Grand Cherokee L Limited",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Grand Cherokee L",
-      "trim": "Limited",
-      "condition": "New",
-      "certified": false,
-      "odometer": 5,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Global Black",
-      "price": 47000
-    },
-    {
       "stock": "VC611653",
       "vin": "1C4SDJCTXVC611653",
       "name": "2027 Dodge Durango GT HEMI",
@@ -265,26 +265,25 @@
       "type": "SUV",
       "color": "White Knuckle Clearcoat",
       "interiorColor": "Black",
-      "price": 44000,
+      "price": 43000,
       "photo": "assets/thumbs/cdjr-md/VC611653.jpg"
     },
     {
-      "stock": "VC586570",
-      "vin": "1C4RJHBR3VC586570",
-      "name": "2027 Jeep Grand Cherokee Limited Reserve",
+      "stock": "V8190390",
+      "vin": "1C4RJKBR4V8190390",
+      "name": "2027 Jeep Grand Cherokee L Limited",
       "year": 2027,
       "make": "Jeep",
-      "model": "Grand Cherokee",
-      "trim": "Limited Reserve",
+      "model": "Grand Cherokee L",
+      "trim": "Limited",
       "condition": "New",
       "certified": false,
-      "odometer": 25,
+      "odometer": 5,
       "body": "4D Sport Utility",
       "type": "SUV",
-      "color": "Sting-Gray Clearcoat",
-      "interiorColor": "Black",
-      "price": null,
-      "photo": "assets/thumbs/cdjr-md/VC586570.jpg"
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Global Black",
+      "price": 45000
     },
     {
       "stock": "JR387945",
@@ -301,8 +300,26 @@
       "type": "Car",
       "color": "Black",
       "interiorColor": "Black",
-      "price": 16500,
+      "price": 17400,
       "photo": "assets/thumbs/cdjr-md/JR387945.jpg"
+    },
+    {
+      "stock": "VC586570",
+      "vin": "1C4RJHBR3VC586570",
+      "name": "2027 Jeep Grand Cherokee Limited Reserve",
+      "year": 2027,
+      "make": "Jeep",
+      "model": "Grand Cherokee",
+      "trim": "Limited Reserve",
+      "condition": "New",
+      "certified": false,
+      "odometer": 25,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Sting-Gray Clearcoat",
+      "interiorColor": "Black",
+      "price": 44200,
+      "photo": "assets/thumbs/cdjr-md/VC586570.jpg"
     },
     {
       "stock": "R3A18510",
@@ -323,24 +340,6 @@
       "photo": "assets/thumbs/cdjr-md/R3A18510.jpg"
     },
     {
-      "stock": "P8814458",
-      "vin": "1C4RJYB66P8814458",
-      "name": "2023 Jeep Grand Cherokee 4xe",
-      "year": 2023,
-      "make": "Jeep",
-      "model": "Grand Cherokee",
-      "trim": "4xe",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 26121,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Global Black",
-      "price": 24300,
-      "photo": "assets/thumbs/cdjr-md/P8814458.jpg"
-    },
-    {
       "stock": "P8850984",
       "vin": "1C4RJKBG1P8850984",
       "name": "2023 Jeep Grand Cherokee L Limited",
@@ -357,6 +356,24 @@
       "interiorColor": "Global Black",
       "price": 28500,
       "photo": "assets/thumbs/cdjr-md/P8850984.jpg"
+    },
+    {
+      "stock": "P8814458",
+      "vin": "1C4RJYB66P8814458",
+      "name": "2023 Jeep Grand Cherokee 4xe",
+      "year": 2023,
+      "make": "Jeep",
+      "model": "Grand Cherokee",
+      "trim": "4xe",
+      "condition": "Used",
+      "certified": false,
+      "odometer": 26121,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Global Black",
+      "price": 24300,
+      "photo": "assets/thumbs/cdjr-md/P8814458.jpg"
     },
     {
       "stock": "MB010137",
@@ -517,7 +534,7 @@
       "type": "Van",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 23800,
+      "price": 24000,
       "photo": "assets/thumbs/cdjr-md/PR573590.jpg"
     },
     {
@@ -535,7 +552,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 35000,
+      "price": 34600,
       "photo": "assets/thumbs/cdjr-md/TW184691.jpg"
     },
     {
@@ -553,7 +570,7 @@
       "type": "Truck",
       "color": "Silver Sky Metallic",
       "interiorColor": "Gray",
-      "price": 16000,
+      "price": 16200,
       "photo": "assets/thumbs/cdjr-md/GM014939.jpg"
     },
     {
@@ -625,7 +642,7 @@
       "type": "SUV",
       "color": "Eiger Gray Metallic",
       "interiorColor": "Ebony",
-      "price": 49000,
+      "price": 47500,
       "photo": "assets/thumbs/cdjr-md/R2290745.jpg"
     },
     {
@@ -643,7 +660,7 @@
       "type": "SUV",
       "color": "DB Black Crystal Clearcoat",
       "interiorColor": "Black",
-      "price": 50500,
+      "price": 50000,
       "photo": "assets/thumbs/cdjr-md/PC611685A.jpg"
     },
     {
@@ -733,7 +750,7 @@
       "type": "Car",
       "color": "Sunset Orange Metallic",
       "interiorColor": "Black",
-      "price": 22500,
+      "price": 22000,
       "photo": "assets/thumbs/cdjr-md/L8B34056.jpg"
     },
     {
@@ -769,7 +786,7 @@
       "type": "SUV",
       "color": "Sting-Gray Clearcoat",
       "interiorColor": "Black",
-      "price": 35500,
+      "price": 33500,
       "photo": "assets/thumbs/cdjr-md/VC601577.jpg"
     },
     {
@@ -787,7 +804,7 @@
       "type": "SUV",
       "color": "High Gloss Black",
       "interiorColor": "Global Black",
-      "price": 44200
+      "price": 42200
     },
     {
       "stock": "VL556527",
@@ -822,7 +839,7 @@
       "type": "SUV",
       "color": "Baja Yellow Clearcoat",
       "interiorColor": "Black",
-      "price": 50500,
+      "price": 51500,
       "photo": "assets/thumbs/cdjr-md/VW604475.jpg"
     },
     {
@@ -840,7 +857,7 @@
       "type": "SUV",
       "color": "Black Clearcoat",
       "interiorColor": "Black",
-      "price": 51000,
+      "price": 50000,
       "photo": "assets/thumbs/cdjr-md/VW601654.jpg"
     },
     {
@@ -862,6 +879,24 @@
       "photo": "assets/thumbs/cdjr-md/MC589707.jpg"
     },
     {
+      "stock": "PC691138",
+      "vin": "1C4RDJDG5PC691138",
+      "name": "2023 Dodge Durango GT Plus",
+      "year": 2023,
+      "make": "Dodge",
+      "model": "Durango",
+      "trim": "GT Plus",
+      "condition": "Used",
+      "certified": false,
+      "odometer": 34668,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Triple Nickel",
+      "interiorColor": "Black",
+      "price": 29500,
+      "photo": "assets/thumbs/cdjr-md/PC691138.jpg"
+    },
+    {
       "stock": "MG123181",
       "vin": "5XYP34HC2MG123181",
       "name": "2021 Kia Telluride EX",
@@ -878,24 +913,6 @@
       "interiorColor": "Black",
       "price": 20000,
       "photo": "assets/thumbs/cdjr-md/MG123181.jpg"
-    },
-    {
-      "stock": "PC691138",
-      "vin": "1C4RDJDG5PC691138",
-      "name": "2023 Dodge Durango GT Plus",
-      "year": 2023,
-      "make": "Dodge",
-      "model": "Durango",
-      "trim": "GT Plus",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 34668,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Triple Nickel",
-      "interiorColor": "Black",
-      "price": 29900,
-      "photo": "assets/thumbs/cdjr-md/PC691138.jpg"
     },
     {
       "stock": "VG427555",
@@ -916,6 +933,24 @@
       "photo": "assets/thumbs/cdjr-md/VG427555.jpg"
     },
     {
+      "stock": "R8947308",
+      "vin": "1C4RJKEGXR8947308",
+      "name": "2024 Jeep Grand Cherokee L Summit",
+      "year": 2024,
+      "make": "Jeep",
+      "model": "Grand Cherokee L",
+      "trim": "Summit",
+      "condition": "Used",
+      "certified": true,
+      "odometer": 32647,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Baltic Gray Metallic Clearcoat",
+      "interiorColor": "Black",
+      "price": 38800,
+      "photo": "assets/thumbs/cdjr-md/R8947308.jpg"
+    },
+    {
       "stock": "VC599929",
       "vin": "1C4SDJCT7VC599929",
       "name": "2027 Dodge Durango GT HEMI",
@@ -934,24 +969,6 @@
       "photo": "assets/thumbs/cdjr-md/VC599929.jpg"
     },
     {
-      "stock": "R8947308",
-      "vin": "1C4RJKEGXR8947308",
-      "name": "2024 Jeep Grand Cherokee L Summit",
-      "year": 2024,
-      "make": "Jeep",
-      "model": "Grand Cherokee L",
-      "trim": "Summit",
-      "condition": "Used",
-      "certified": true,
-      "odometer": 32647,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Baltic Gray Metallic Clearcoat",
-      "interiorColor": "Black",
-      "price": 39000,
-      "photo": "assets/thumbs/cdjr-md/R8947308.jpg"
-    },
-    {
       "stock": "RM213483",
       "vin": "3VV5B7AX2RM213483",
       "name": "2024 Volkswagen Tiguan 2.0T Wolfsburg Edition",
@@ -966,7 +983,7 @@
       "type": "SUV",
       "color": "Deep Black Pearl",
       "interiorColor": "Titan Black",
-      "price": 20000,
+      "price": 19800,
       "photo": "assets/thumbs/cdjr-md/RM213483.jpg"
     },
     {
@@ -988,24 +1005,6 @@
       "photo": "assets/thumbs/cdjr-md/PF134658.jpg"
     },
     {
-      "stock": "TN248916",
-      "vin": "1C6SRFFP0TN248916",
-      "name": "2026 Ram 1500 Big Horn/Lone Star",
-      "year": 2026,
-      "make": "Ram",
-      "model": "1500",
-      "trim": "Big Horn/Lone Star",
-      "condition": "Used",
-      "certified": true,
-      "odometer": 17536,
-      "body": "4D Crew Cab",
-      "type": "Truck",
-      "color": "Billet Silver Metallic Clearcoat",
-      "interiorColor": "Black",
-      "price": 37500,
-      "photo": "assets/thumbs/cdjr-md/TN248916.jpg"
-    },
-    {
       "stock": "TC182503",
       "vin": "1C4RDJDG7TC182503",
       "name": "2026 Dodge Durango GT",
@@ -1022,6 +1021,24 @@
       "interiorColor": "Black",
       "price": 29000,
       "photo": "assets/thumbs/cdjr-md/TC182503.jpg"
+    },
+    {
+      "stock": "TN248916",
+      "vin": "1C6SRFFP0TN248916",
+      "name": "2026 Ram 1500 Big Horn/Lone Star",
+      "year": 2026,
+      "make": "Ram",
+      "model": "1500",
+      "trim": "Big Horn/Lone Star",
+      "condition": "Used",
+      "certified": true,
+      "odometer": 17536,
+      "body": "4D Crew Cab",
+      "type": "Truck",
+      "color": "Billet Silver Metallic Clearcoat",
+      "interiorColor": "Black",
+      "price": 37500,
+      "photo": "assets/thumbs/cdjr-md/TN248916.jpg"
     },
     {
       "stock": "VG405915",
@@ -1057,6 +1074,42 @@
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
       "price": 67500
+    },
+    {
+      "stock": "VR629029",
+      "vin": "2C4RC1BG6VR629029",
+      "name": "2027 Chrysler Pacifica Select",
+      "year": 2027,
+      "make": "Chrysler",
+      "model": "Pacifica",
+      "trim": "Select",
+      "condition": "New",
+      "certified": false,
+      "odometer": 5,
+      "body": "4D Passenger Van",
+      "type": "Van",
+      "color": "Hydro Blue Pearlcoat",
+      "interiorColor": "Black",
+      "price": 37250,
+      "photo": "assets/thumbs/cdjr-md/VR629029.jpg"
+    },
+    {
+      "stock": "JW252662",
+      "vin": "1C4HJXDN3JW252662",
+      "name": "2018 Jeep Wrangler Unlimited Sport S",
+      "year": 2018,
+      "make": "Jeep",
+      "model": "Wrangler",
+      "trim": "Unlimited Sport S",
+      "condition": "Used",
+      "certified": false,
+      "odometer": 64480,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Black",
+      "price": 17600,
+      "photo": "assets/thumbs/cdjr-md/JW252662.jpg"
     },
     {
       "stock": "VG427441",
@@ -1131,58 +1184,22 @@
       "photo": "assets/thumbs/cdjr-md/VR630537.jpg"
     },
     {
-      "stock": "VR629029",
-      "vin": "2C4RC1BG6VR629029",
-      "name": "2027 Chrysler Pacifica Select",
+      "stock": "VG427439",
+      "vin": "3C63R5SL4VG427439",
+      "name": "2027 Ram 2500 Limited Longhorn",
       "year": 2027,
-      "make": "Chrysler",
-      "model": "Pacifica",
-      "trim": "Select",
+      "make": "Ram",
+      "model": "2500",
+      "trim": "Limited Longhorn",
       "condition": "New",
       "certified": false,
-      "odometer": 5,
-      "body": "4D Passenger Van",
-      "type": "Van",
-      "color": "Hydro Blue Pearlcoat",
-      "interiorColor": null,
-      "price": 37250,
-      "photo": "assets/thumbs/cdjr-md/VR629029.jpg"
-    },
-    {
-      "stock": "JW252662",
-      "vin": "1C4HJXDN3JW252662",
-      "name": "2018 Jeep Wrangler Unlimited Sport S",
-      "year": 2018,
-      "make": "Jeep",
-      "model": "Wrangler",
-      "trim": "Unlimited Sport S",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 64480,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Black",
-      "price": 18000,
-      "photo": "assets/thumbs/cdjr-md/JW252662.jpg"
-    },
-    {
-      "stock": "JFE75795",
-      "vin": "1FTEW1E58JFE75795",
-      "name": "2018 Ford F-150 XLT",
-      "year": 2018,
-      "make": "Ford",
-      "model": "F-150",
-      "trim": "XLT",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 83000,
-      "body": "4D SuperCrew",
+      "odometer": 2,
+      "body": "4D Crew Cab",
       "type": "Truck",
-      "color": "Shadow Black",
-      "interiorColor": "Gray",
-      "price": 23000,
-      "photo": "assets/thumbs/cdjr-md/JFE75795.jpg"
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Bison Brown",
+      "price": 88000,
+      "photo": "assets/thumbs/cdjr-md/VG427439.jpg"
     },
     {
       "stock": "VG427440",
@@ -1203,22 +1220,22 @@
       "photo": "assets/thumbs/cdjr-md/VG427440.jpg"
     },
     {
-      "stock": "VG427439",
-      "vin": "3C63R5SL4VG427439",
-      "name": "2027 Ram 2500 Limited Longhorn",
+      "stock": "VG405907",
+      "vin": "3C6UR5CJ9VG405907",
+      "name": "2027 Ram 2500 Tradesman",
       "year": 2027,
       "make": "Ram",
       "model": "2500",
-      "trim": "Limited Longhorn",
+      "trim": "Tradesman",
       "condition": "New",
       "certified": false,
-      "odometer": 2,
+      "odometer": 5,
       "body": "4D Crew Cab",
       "type": "Truck",
       "color": "Bright White Clearcoat",
-      "interiorColor": "Bison Brown",
-      "price": 88000,
-      "photo": "assets/thumbs/cdjr-md/VG427439.jpg"
+      "interiorColor": "Black",
+      "price": 59325,
+      "photo": "assets/thumbs/cdjr-md/VG405907.jpg"
     },
     {
       "stock": "VG405914",
@@ -1239,22 +1256,22 @@
       "photo": "assets/thumbs/cdjr-md/VG405914.jpg"
     },
     {
-      "stock": "VG405907",
-      "vin": "3C6UR5CJ9VG405907",
-      "name": "2027 Ram 2500 Tradesman",
-      "year": 2027,
-      "make": "Ram",
-      "model": "2500",
-      "trim": "Tradesman",
-      "condition": "New",
+      "stock": "SKE77728",
+      "vin": "1FTFW3L86SKE77728",
+      "name": "2025 Ford F-150 XLT",
+      "year": 2025,
+      "make": "Ford",
+      "model": "F-150",
+      "trim": "XLT",
+      "condition": "Used",
       "certified": false,
-      "odometer": 5,
-      "body": "4D Crew Cab",
+      "odometer": 40266,
+      "body": "4D SuperCrew",
       "type": "Truck",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Black",
-      "price": 59325,
-      "photo": "assets/thumbs/cdjr-md/VG405907.jpg"
+      "color": "Silver Metallic",
+      "interiorColor": "Black W/Medium Dark Slate",
+      "price": 32500,
+      "photo": "assets/thumbs/cdjr-md/SKE77728.jpg"
     },
     {
       "stock": "KWW07105",
@@ -1289,26 +1306,8 @@
       "type": "SUV",
       "color": "Velvet Red Pearlcoat",
       "interiorColor": "Global Black",
-      "price": 25300,
+      "price": 25500,
       "photo": "assets/thumbs/cdjr-md/PC561602.jpg"
-    },
-    {
-      "stock": "SKE77728",
-      "vin": "1FTFW3L86SKE77728",
-      "name": "2025 Ford F-150 XLT",
-      "year": 2025,
-      "make": "Ford",
-      "model": "F-150",
-      "trim": "XLT",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 40266,
-      "body": "4D SuperCrew",
-      "type": "Truck",
-      "color": "Silver Metallic",
-      "interiorColor": "Black W/Medium Dark Slate",
-      "price": 32500,
-      "photo": "assets/thumbs/cdjr-md/SKE77728.jpg"
     },
     {
       "stock": "PT520379",
@@ -1325,7 +1324,7 @@
       "type": "SUV",
       "color": "Redline Pearlcoat",
       "interiorColor": "Black",
-      "price": 20000,
+      "price": 19600,
       "photo": "assets/thumbs/cdjr-md/PT520379.jpg"
     },
     {
@@ -1401,6 +1400,24 @@
       "photo": "assets/thumbs/cdjr-md/TW154201A.jpg"
     },
     {
+      "stock": "PW527683",
+      "vin": "1C4HJXDN5PW527683",
+      "name": "2023 Jeep Wrangler Sport S",
+      "year": 2023,
+      "make": "Jeep",
+      "model": "Wrangler",
+      "trim": "Sport S",
+      "condition": "Used",
+      "certified": false,
+      "odometer": 27778,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Black",
+      "price": 24600,
+      "photo": "assets/thumbs/cdjr-md/PW527683.jpg"
+    },
+    {
       "stock": "P8839470",
       "vin": "1C4RJKAG1P8839470",
       "name": "2023 Jeep Grand Cherokee L Altitude",
@@ -1417,24 +1434,6 @@
       "interiorColor": "Global Black",
       "price": 26000,
       "photo": "assets/thumbs/cdjr-md/P8839470.jpg"
-    },
-    {
-      "stock": "PC612014",
-      "vin": "1C4RJYB65PC612014",
-      "name": "2023 Jeep Grand Cherokee 4xe",
-      "year": 2023,
-      "make": "Jeep",
-      "model": "Grand Cherokee",
-      "trim": "4xe",
-      "condition": "Used",
-      "certified": false,
-      "odometer": 29519,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Diamond Black Crystal Pearlcoat",
-      "interiorColor": "Global Black",
-      "price": 23000,
-      "photo": "assets/thumbs/cdjr-md/PC612014.jpg"
     },
     {
       "stock": "JT116801",
@@ -1455,22 +1454,22 @@
       "photo": "assets/thumbs/cdjr-md/JT116801.jpg"
     },
     {
-      "stock": "PW527683",
-      "vin": "1C4HJXDN5PW527683",
-      "name": "2023 Jeep Wrangler Sport S",
+      "stock": "PC612014",
+      "vin": "1C4RJYB65PC612014",
+      "name": "2023 Jeep Grand Cherokee 4xe",
       "year": 2023,
       "make": "Jeep",
-      "model": "Wrangler",
-      "trim": "Sport S",
+      "model": "Grand Cherokee",
+      "trim": "4xe",
       "condition": "Used",
       "certified": false,
-      "odometer": 27778,
+      "odometer": 29519,
       "body": "4D Sport Utility",
       "type": "SUV",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Black",
-      "price": 24500,
-      "photo": "assets/thumbs/cdjr-md/PW527683.jpg"
+      "color": "Diamond Black Crystal Pearlcoat",
+      "interiorColor": "Global Black",
+      "price": 23000,
+      "photo": "assets/thumbs/cdjr-md/PC612014.jpg"
     },
     {
       "stock": "VN621965",
@@ -1491,8 +1490,8 @@
       "photo": "assets/thumbs/cdjr-md/VN621965.jpg"
     },
     {
-      "stock": "VW601462",
-      "vin": "1C4PJXEG8VW601462",
+      "stock": "VW601472",
+      "vin": "1C4PJXEG0VW601472",
       "name": "2027 Jeep Wrangler Sahara",
       "year": 2027,
       "make": "Jeep",
@@ -1503,10 +1502,10 @@
       "odometer": 2,
       "body": "4D Sport Utility",
       "type": "SUV",
-      "color": "Black Clearcoat",
+      "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 47250,
-      "photo": "assets/thumbs/cdjr-md/VW601462.jpg"
+      "price": 48995,
+      "photo": "assets/thumbs/cdjr-md/VW601472.jpg"
     },
     {
       "stock": "VW601463",
@@ -1527,8 +1526,8 @@
       "photo": "assets/thumbs/cdjr-md/VW601463.jpg"
     },
     {
-      "stock": "VW601472",
-      "vin": "1C4PJXEG0VW601472",
+      "stock": "VW601462",
+      "vin": "1C4PJXEG8VW601462",
       "name": "2027 Jeep Wrangler Sahara",
       "year": 2027,
       "make": "Jeep",
@@ -1539,10 +1538,10 @@
       "odometer": 2,
       "body": "4D Sport Utility",
       "type": "SUV",
-      "color": "Granite Crystal Metallic Clearcoat",
+      "color": "Black Clearcoat",
       "interiorColor": "Black",
-      "price": 48995,
-      "photo": "assets/thumbs/cdjr-md/VW601472.jpg"
+      "price": 47250,
+      "photo": "assets/thumbs/cdjr-md/VW601462.jpg"
     },
     {
       "stock": "VG414233",
@@ -1631,7 +1630,7 @@
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 58125,
+      "price": 48000,
       "photo": "assets/thumbs/cdjr-md/VW587483A.jpg"
     },
     {
@@ -1653,24 +1652,6 @@
       "photo": "assets/thumbs/cdjr-md/VC589558.jpg"
     },
     {
-      "stock": "VT553159",
-      "vin": "3C4PJMB20VT553159",
-      "name": "2027 Jeep Cherokee Laredo",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Cherokee",
-      "trim": "Laredo",
-      "condition": "New",
-      "certified": false,
-      "odometer": 5,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "'41",
-      "interiorColor": "Global Black",
-      "price": 34500,
-      "photo": "assets/thumbs/cdjr-md/VT553159.jpg"
-    },
-    {
       "stock": "VT553160",
       "vin": "3C4PJMB27VT553160",
       "name": "2027 Jeep Cherokee Laredo",
@@ -1689,22 +1670,40 @@
       "photo": "assets/thumbs/cdjr-md/VT553160.jpg"
     },
     {
-      "stock": "VN599042",
-      "vin": "1C6SRFKP9VN599042",
-      "name": "2027 Ram 1500 Tungsten",
+      "stock": "VT553159",
+      "vin": "3C4PJMB20VT553159",
+      "name": "2027 Jeep Cherokee Laredo",
       "year": 2027,
-      "make": "Ram",
-      "model": "1500",
-      "trim": "Tungsten",
+      "make": "Jeep",
+      "model": "Cherokee",
+      "trim": "Laredo",
       "condition": "New",
       "certified": false,
-      "odometer": 2512,
-      "body": "4D Crew Cab",
-      "type": "Truck",
-      "color": "Diamond Black Crystal Pearlcoat",
+      "odometer": 5,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "'41",
+      "interiorColor": "Global Black",
+      "price": 34500,
+      "photo": "assets/thumbs/cdjr-md/VT553159.jpg"
+    },
+    {
+      "stock": "VR606108",
+      "vin": "2C3CDANP4VR606108",
+      "name": "2027 Dodge Charger R/T Plus",
+      "year": 2027,
+      "make": "Dodge",
+      "model": "Charger",
+      "trim": "R/T Plus",
+      "condition": "New",
+      "certified": false,
+      "odometer": 8,
+      "body": "4D Sedan",
+      "type": "Car",
+      "color": "Bright White Clearcoat",
       "interiorColor": "Black",
-      "price": 76850,
-      "photo": "assets/thumbs/cdjr-md/VN599042.jpg"
+      "price": 50000,
+      "photo": "assets/thumbs/cdjr-md/VR606108.jpg"
     },
     {
       "stock": "VN602071",
@@ -1725,22 +1724,22 @@
       "photo": "assets/thumbs/cdjr-md/VN602071.jpg"
     },
     {
-      "stock": "VR606108",
-      "vin": "2C3CDANP4VR606108",
-      "name": "2027 Dodge Charger R/T Plus",
+      "stock": "VN599042",
+      "vin": "1C6SRFKP9VN599042",
+      "name": "2027 Ram 1500 Tungsten",
       "year": 2027,
-      "make": "Dodge",
-      "model": "Charger",
-      "trim": "R/T Plus",
+      "make": "Ram",
+      "model": "1500",
+      "trim": "Tungsten",
       "condition": "New",
       "certified": false,
-      "odometer": 8,
-      "body": "4D Sedan",
-      "type": "Car",
-      "color": "Bright White Clearcoat",
+      "odometer": 2512,
+      "body": "4D Crew Cab",
+      "type": "Truck",
+      "color": "Diamond Black Crystal Pearlcoat",
       "interiorColor": "Black",
-      "price": 50000,
-      "photo": "assets/thumbs/cdjr-md/VR606108.jpg"
+      "price": 76850,
+      "photo": "assets/thumbs/cdjr-md/VN599042.jpg"
     },
     {
       "stock": "V8165085",
@@ -1905,22 +1904,22 @@
       "photo": "assets/thumbs/cdjr-md/VC562475.jpg"
     },
     {
-      "stock": "VL554797",
-      "vin": "1C6RJTBG2VL554797",
-      "name": "2027 Jeep Gladiator Rubicon",
+      "stock": "V8170285",
+      "vin": "1C4RJHAR0V8170285",
+      "name": "2027 Jeep Grand Cherokee Laredo Altitude",
       "year": 2027,
       "make": "Jeep",
-      "model": "Gladiator",
-      "trim": "Rubicon",
+      "model": "Grand Cherokee",
+      "trim": "Laredo Altitude",
       "condition": "New",
       "certified": false,
-      "odometer": 5,
-      "body": "4D Crew Cab",
-      "type": "Truck",
+      "odometer": 17,
+      "body": "4D Sport Utility",
+      "type": "SUV",
       "color": "Bright White Clearcoat",
-      "interiorColor": "Black",
-      "price": 52750,
-      "photo": "assets/thumbs/cdjr-md/VL554797.jpg"
+      "interiorColor": "Global Black",
+      "price": 40000,
+      "photo": "assets/thumbs/cdjr-md/V8170285.jpg"
     },
     {
       "stock": "VW574046",
@@ -1941,24 +1940,6 @@
       "photo": "assets/thumbs/cdjr-md/VW574046.jpg"
     },
     {
-      "stock": "VC554838",
-      "vin": "1C4RJHBR2VC554838",
-      "name": "2027 Jeep Grand Cherokee Limited",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Grand Cherokee",
-      "trim": "Limited",
-      "condition": "New",
-      "certified": false,
-      "odometer": 37,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Global Black",
-      "price": 43650,
-      "photo": "assets/thumbs/cdjr-md/VC554838.jpg"
-    },
-    {
       "stock": "V8157431",
       "vin": "1C4RJKBR3V8157431",
       "name": "2027 Jeep Grand Cherokee L Limited",
@@ -1977,22 +1958,58 @@
       "photo": "assets/thumbs/cdjr-md/V8157431.jpg"
     },
     {
-      "stock": "V8170285",
-      "vin": "1C4RJHAR0V8170285",
-      "name": "2027 Jeep Grand Cherokee Laredo Altitude",
+      "stock": "VC554838",
+      "vin": "1C4RJHBR2VC554838",
+      "name": "2027 Jeep Grand Cherokee Limited",
       "year": 2027,
       "make": "Jeep",
       "model": "Grand Cherokee",
-      "trim": "Laredo Altitude",
+      "trim": "Limited",
       "condition": "New",
       "certified": false,
-      "odometer": 17,
+      "odometer": 37,
       "body": "4D Sport Utility",
       "type": "SUV",
       "color": "Bright White Clearcoat",
       "interiorColor": "Global Black",
-      "price": 40000,
-      "photo": "assets/thumbs/cdjr-md/V8170285.jpg"
+      "price": 43650,
+      "photo": "assets/thumbs/cdjr-md/VC554838.jpg"
+    },
+    {
+      "stock": "VL554797",
+      "vin": "1C6RJTBG2VL554797",
+      "name": "2027 Jeep Gladiator Rubicon",
+      "year": 2027,
+      "make": "Jeep",
+      "model": "Gladiator",
+      "trim": "Rubicon",
+      "condition": "New",
+      "certified": false,
+      "odometer": 5,
+      "body": "4D Crew Cab",
+      "type": "Truck",
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Black",
+      "price": 52750,
+      "photo": "assets/thumbs/cdjr-md/VL554797.jpg"
+    },
+    {
+      "stock": "V8157432",
+      "vin": "1C4RJKAR3V8157432",
+      "name": "2027 Jeep Grand Cherokee L Laredo Altitude",
+      "year": 2027,
+      "make": "Jeep",
+      "model": "Grand Cherokee L",
+      "trim": "Laredo Altitude",
+      "condition": "New",
+      "certified": false,
+      "odometer": 26,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Sting-Gray Clearcoat",
+      "interiorColor": "Global Black",
+      "price": 41995,
+      "photo": "assets/thumbs/cdjr-md/V8157432.jpg"
     },
     {
       "stock": "VW574804",
@@ -2031,24 +2048,6 @@
       "photo": "assets/thumbs/cdjr-md/VR614013.jpg"
     },
     {
-      "stock": "V8157432",
-      "vin": "1C4RJKAR3V8157432",
-      "name": "2027 Jeep Grand Cherokee L Laredo Altitude",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Grand Cherokee L",
-      "trim": "Laredo Altitude",
-      "condition": "New",
-      "certified": false,
-      "odometer": 26,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Sting-Gray Clearcoat",
-      "interiorColor": "Global Black",
-      "price": 41995,
-      "photo": "assets/thumbs/cdjr-md/V8157432.jpg"
-    },
-    {
       "stock": "VW574602",
       "vin": "1C4PJXFG6VW574602",
       "name": "2027 Jeep Wrangler Rubicon",
@@ -2085,58 +2084,22 @@
       "photo": "assets/thumbs/cdjr-md/VC562471.jpg"
     },
     {
-      "stock": "V8161141",
-      "vin": "1C4RJKAR1V8161141",
-      "name": "2027 Jeep Grand Cherokee L Laredo Altitude",
+      "stock": "VN562244",
+      "vin": "1C6SRFNP7VN562244",
+      "name": "2027 Ram 1500 Express",
       "year": 2027,
-      "make": "Jeep",
-      "model": "Grand Cherokee L",
-      "trim": "Laredo Altitude",
-      "condition": "New",
-      "certified": false,
-      "odometer": 24,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Global Black",
-      "price": 44250,
-      "photo": "assets/thumbs/cdjr-md/V8161141.jpg"
-    },
-    {
-      "stock": "VC554839",
-      "vin": "1C4RJHBR4VC554839",
-      "name": "2027 Jeep Grand Cherokee Limited",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Grand Cherokee",
-      "trim": "Limited",
+      "make": "Ram",
+      "model": "1500",
+      "trim": "Express",
       "condition": "New",
       "certified": false,
       "odometer": 15,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "High Gloss Black Wicker Beige/Global",
+      "body": "4D Crew Cab",
+      "type": "Truck",
+      "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 41500,
-      "photo": "assets/thumbs/cdjr-md/VC554839.jpg"
-    },
-    {
-      "stock": "V8161140",
-      "vin": "1C4RJKBR1V8161140",
-      "name": "2027 Jeep Grand Cherokee L Limited",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Grand Cherokee L",
-      "trim": "Limited",
-      "condition": "New",
-      "certified": false,
-      "odometer": 10,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Global Black",
-      "price": 44995,
-      "photo": "assets/thumbs/cdjr-md/V8161140.jpg"
+      "price": 47750,
+      "photo": "assets/thumbs/cdjr-md/VN562244.jpg"
     },
     {
       "stock": "VW574045",
@@ -2157,6 +2120,60 @@
       "photo": "assets/thumbs/cdjr-md/VW574045.jpg"
     },
     {
+      "stock": "V8161140",
+      "vin": "1C4RJKBR1V8161140",
+      "name": "2027 Jeep Grand Cherokee L Limited",
+      "year": 2027,
+      "make": "Jeep",
+      "model": "Grand Cherokee L",
+      "trim": "Limited",
+      "condition": "New",
+      "certified": false,
+      "odometer": 10,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Global Black",
+      "price": 44995,
+      "photo": "assets/thumbs/cdjr-md/V8161140.jpg"
+    },
+    {
+      "stock": "VC554839",
+      "vin": "1C4RJHBR4VC554839",
+      "name": "2027 Jeep Grand Cherokee Limited",
+      "year": 2027,
+      "make": "Jeep",
+      "model": "Grand Cherokee",
+      "trim": "Limited",
+      "condition": "New",
+      "certified": false,
+      "odometer": 15,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "High Gloss Black Wicker Beige/Global",
+      "interiorColor": "Black",
+      "price": 41500,
+      "photo": "assets/thumbs/cdjr-md/VC554839.jpg"
+    },
+    {
+      "stock": "V8161141",
+      "vin": "1C4RJKAR1V8161141",
+      "name": "2027 Jeep Grand Cherokee L Laredo Altitude",
+      "year": 2027,
+      "make": "Jeep",
+      "model": "Grand Cherokee L",
+      "trim": "Laredo Altitude",
+      "condition": "New",
+      "certified": false,
+      "odometer": 24,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Bright White Clearcoat",
+      "interiorColor": "Global Black",
+      "price": 44250,
+      "photo": "assets/thumbs/cdjr-md/V8161141.jpg"
+    },
+    {
       "stock": "V8170288",
       "vin": "1C4RJHAR6V8170288",
       "name": "2027 Jeep Grand Cherokee Laredo Altitude",
@@ -2175,22 +2192,22 @@
       "photo": "assets/thumbs/cdjr-md/V8170288.jpg"
     },
     {
-      "stock": "VN562244",
-      "vin": "1C6SRFNP7VN562244",
-      "name": "2027 Ram 1500 Express",
+      "stock": "VW574047",
+      "vin": "1C4PJXAN7VW574047",
+      "name": "2027 Jeep Wrangler Sport",
       "year": 2027,
-      "make": "Ram",
-      "model": "1500",
-      "trim": "Express",
+      "make": "Jeep",
+      "model": "Wrangler",
+      "trim": "Sport",
       "condition": "New",
       "certified": false,
-      "odometer": 15,
-      "body": "4D Crew Cab",
-      "type": "Truck",
+      "odometer": 3,
+      "body": "2D Sport Utility",
+      "type": "SUV",
       "color": "Granite Crystal Metallic Clearcoat",
       "interiorColor": "Black",
-      "price": 47750,
-      "photo": "assets/thumbs/cdjr-md/VN562244.jpg"
+      "price": 34650,
+      "photo": "assets/thumbs/cdjr-md/VW574047.jpg"
     },
     {
       "stock": "V8170286",
@@ -2209,24 +2226,6 @@
       "interiorColor": "Global Black",
       "price": 39995,
       "photo": "assets/thumbs/cdjr-md/V8170286.jpg"
-    },
-    {
-      "stock": "VW574047",
-      "vin": "1C4PJXAN7VW574047",
-      "name": "2027 Jeep Wrangler Sport",
-      "year": 2027,
-      "make": "Jeep",
-      "model": "Wrangler",
-      "trim": "Sport",
-      "condition": "New",
-      "certified": false,
-      "odometer": 3,
-      "body": "2D Sport Utility",
-      "type": "SUV",
-      "color": "Granite Crystal Metallic Clearcoat",
-      "interiorColor": "Black",
-      "price": 34650,
-      "photo": "assets/thumbs/cdjr-md/VW574047.jpg"
     },
     {
       "stock": "TW333532",
@@ -2283,24 +2282,6 @@
       "photo": "assets/thumbs/cdjr-md/VN575419.jpg"
     },
     {
-      "stock": "TG367719",
-      "vin": "3C6TR5EJ6TG367719",
-      "name": "2026 Ram 2500 Power Wagon",
-      "year": 2026,
-      "make": "Ram",
-      "model": "2500",
-      "trim": "Power Wagon",
-      "condition": "New",
-      "certified": false,
-      "odometer": 30,
-      "body": "4D Crew Cab",
-      "type": "Truck",
-      "color": "Bright White Clearcoat",
-      "interiorColor": "Black",
-      "price": 78500,
-      "photo": "assets/thumbs/cdjr-md/TG367719.jpg"
-    },
-    {
       "stock": "TW329585",
       "vin": "1C4PJXDN4TW329585",
       "name": "2026 Jeep Wrangler AMERICA 250!",
@@ -2319,24 +2300,6 @@
       "photo": "assets/thumbs/cdjr-md/TW329585.jpg"
     },
     {
-      "stock": "TS202066",
-      "vin": "1C4SJVAP9TS202066",
-      "name": "2026 Jeep Grand Wagoneer Base",
-      "year": 2026,
-      "make": "Jeep",
-      "model": "Grand Wagoneer",
-      "trim": "Base",
-      "condition": "New",
-      "certified": false,
-      "odometer": 298,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "High Gloss Black",
-      "interiorColor": "Black",
-      "price": 64150,
-      "photo": "assets/thumbs/cdjr-md/TS202066.jpg"
-    },
-    {
       "stock": "TS202065",
       "vin": "1C4SJVAP7TS202065",
       "name": "2026 Jeep Grand Wagoneer Base",
@@ -2353,6 +2316,24 @@
       "interiorColor": "Black",
       "price": 62500,
       "photo": "assets/thumbs/cdjr-md/TS202065.jpg"
+    },
+    {
+      "stock": "TS202066",
+      "vin": "1C4SJVAP9TS202066",
+      "name": "2026 Jeep Grand Wagoneer Base",
+      "year": 2026,
+      "make": "Jeep",
+      "model": "Grand Wagoneer",
+      "trim": "Base",
+      "condition": "New",
+      "certified": false,
+      "odometer": 298,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "High Gloss Black",
+      "interiorColor": "Black",
+      "price": 64150,
+      "photo": "assets/thumbs/cdjr-md/TS202066.jpg"
     },
     {
       "stock": "TW336418",
@@ -2526,7 +2507,7 @@
       "trim": "Big Horn/Lone Star",
       "condition": "New",
       "certified": false,
-      "odometer": 50,
+      "odometer": null,
       "body": "4D Crew Cab",
       "type": "Truck",
       "color": "Bright White Clearcoat",
