@@ -130,7 +130,8 @@ begin
 
   -- User management
   insert into res (label, expect, outcome) values
-    ('Store Admin can list profiles', 'true', (pg_temp.val('authenticated', ud, 'select count(*) from public.profiles')::int >= 6)::text),
+    ('Store Admin can read profiles of users in their stores', '1', pg_temp.val('authenticated', ud, format('select count(*) from public.profiles where id = %L', uc))),
+    ('Store Admin cannot read profiles of users outside their stores', '0', pg_temp.val('authenticated', ud, format('select count(*) from public.profiles where id in (%L, %L, %L)', ua, ub, adm))),
     ('Store Admin gives Sales the Shop role at their stores', 'ok', pg_temp.try('authenticated', ud, format($q$select public.admin_set_roles(%L, %L::text[])$q$, uc, '{sales,shop}'))),
     ('Store Admin cannot give the global Admin role', 'ERR 42501', pg_temp.try('authenticated', ud, format($q$select public.admin_set_roles(%L, %L::text[])$q$, uc, '{admin}'))),
     ('Store Admin cannot change a global Admin''s roles', 'ERR 42501', pg_temp.try('authenticated', ud, format($q$select public.admin_set_roles(%L, %L::text[])$q$, adm2, '{shop}'))),
