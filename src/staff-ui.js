@@ -22,6 +22,8 @@ import {
   adminSetRoles,
   adminListUserStores,
   adminSetStores,
+  adminListStoreAdmins,
+  adminSetStoreAdmins,
   listNotifyPrefs,
   setNotifyPrefs,
 } from './staff.js';
@@ -507,13 +509,14 @@ export async function renderAdmin(app) {
       </div>
     </div>`;
 
-  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: storeList, error: sErr }, { data: storeRows, error: usErr }] = await Promise.all([
+  const [{ data: profiles, error: pErr }, { data: quotes, error: qErr }, { data: roleRows, error: rErr }, { data: prefRows, error: nErr }, { data: storeList, error: sErr }, { data: storeRows, error: usErr }, { data: saRows, error: saErr }] = await Promise.all([
     adminListProfiles(),
     adminListQuotes(),
     adminListRoles(),
     listNotifyPrefs(),
     listStores(),
     adminListUserStores(),
+    adminListStoreAdmins(),
   ]);
   const root = document.getElementById('admin-root');
   const pendingEl = document.getElementById('ad-pending');
@@ -540,11 +543,13 @@ export async function renderAdmin(app) {
   // Local copies so the list and panel reflect saves without reloading the page.
   const roles = [...(roleRows || [])];
   const userStores = [...(storeRows || [])];
+  const storeAdmins = [...(saRows || [])];
   const prefs = [...(prefRows || [])];
   const rows = () => profiles.map((p) => ({
     ...p,
     roles: rolesForProfile(p, roles),
     storeIds: userStores.filter((s) => s.user_id === p.id).map((s) => s.store_id),
+    storeAdminIds: storeAdmins.filter((s) => s.user_id === p.id).map((s) => Number(s.store_id)),
   }));
   const prefFor = (r) => prefs.find((row) => row.user_id === r.id)
     || { shop_stage: r.roles.includes('shop'), approval_request: r.roles.includes('approver') || r.role === 'admin' };
@@ -552,15 +557,17 @@ export async function renderAdmin(app) {
   const storeSel = document.getElementById('ad-store');
   storeSel.insertAdjacentHTML('beforeend', stores.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join(''));
   const filters = { text: '', role: '', store: '', status: '' };
-  const loadErr = rErr || nErr || sErr || usErr;
+  const loadErr = rErr || nErr || sErr || usErr || saErr;
 
   function chips(r) {
     const roleChips = r.roles.map((id) => `<span class="badge role">${esc(ROLES.find((x) => x.id === id)?.label || id)}</span>`).join('');
     const storeChips = r.roles.includes('admin')
       ? '<span class="badge store">All stores</span>'
       : r.storeIds.map((id) => `<span class="badge store">${esc(storeName(id))}</span>`).join('');
+    const saChips = r.role !== 'admin' && r.storeAdminIds.length
+      ? `<span class="badge role">Store Admin: ${esc(r.storeAdminIds.map(storeName).join(', '))}</span>` : '';
     const flags = userFlags(r).map((f) => `<span class="badge warn">${esc(f)}</span>`).join('');
-    return `${roleChips}${storeChips}${flags}`;
+    return `${roleChips}${saChips}${storeChips}${flags}`;
   }
 
   function drawList() {
@@ -597,6 +604,15 @@ export async function renderAdmin(app) {
         <span class="roles-msg hint" role="status"></span>
       </fieldset>`;
   };
+  // Global Admin only: pick any number of stores where this person is Store Admin in Recon.
+  const storeAdminBoxes = (r) => {
+    if (r.role === 'admin') return '';
+    return `<fieldset class="roles" data-store-admins-for="${esc(r.id)}">
+        <legend class="hint">Store Admin at (Recon admin rights for these stores only; also gives access to them)</legend>
+        ${stores.map((s) => `<label class="role-box"><input type="checkbox" data-store-admin="${s.id}"${r.storeAdminIds.includes(Number(s.id)) ? ' checked' : ''}> ${esc(s.name)}</label>`).join('')}
+        <span class="roles-msg hint" role="status"></span>
+      </fieldset>`;
+  };
   function panelHtml(r) {
     const pref = prefFor(r);
     const statusText = r.status === 'approved' ? 'Approved' : r.status === 'pending' ? 'Pending approval' : 'Deactivated';
@@ -614,6 +630,7 @@ export async function renderAdmin(app) {
         <span class="roles-msg hint" role="status"></span>
       </fieldset>
       ${storeBoxes(r)}
+      ${storeAdminBoxes(r)}
       ${notifyBoxes(r.id, pref)}` : ''}
       ${r.status === 'approved' && r.role !== 'admin' ? `
       <div class="qactions adm-danger">
@@ -656,6 +673,32 @@ export async function renderAdmin(app) {
 
   // Same save behavior as before: each change saves right away through the same RPCs.
   body.addEventListener('change', async (e) => {
+    const sabox = e.target.closest('input[data-store-admin]');
+    if (sabox) {
+      const sawrap = sabox.closest('[data-store-admins-for]');
+      const saboxes = [...sawrap.querySelectorAll('input[data-store-admin]')];
+      const ids = saboxes.filter((b) => b.checked).map((b) => Number(b.dataset.storeAdmin));
+      const samsg = sawrap.querySelector('.roles-msg');
+      saboxes.forEach((b) => { b.disabled = true; });
+      samsg.textContent = 'Saving…';
+      const { error } = await adminSetStoreAdmins(sawrap.dataset.storeAdminsFor, ids);
+      saboxes.forEach((b) => { b.disabled = false; });
+      if (error) {
+        sabox.checked = !sabox.checked;
+        samsg.textContent = errText(error, 'Could not save.');
+      } else {
+        const uid = sawrap.dataset.storeAdminsFor;
+        for (let i = storeAdmins.length - 1; i >= 0; i -= 1) if (storeAdmins[i].user_id === uid) storeAdmins.splice(i, 1);
+        ids.forEach((id) => storeAdmins.push({ user_id: uid, store_id: id }));
+        ids.forEach((id) => { if (!userStores.some((x) => x.user_id === uid && Number(x.store_id) === id)) userStores.push({ user_id: uid, store_id: id }); });
+        rememberPanelPrefs();
+        drawPanel();
+        drawList();
+        const again = body.querySelector('[data-store-admins-for] .roles-msg');
+        if (again) again.textContent = 'Saved';
+      }
+      return;
+    }
     const sbox = e.target.closest('input[data-store]');
     if (sbox) {
       const swrap = sbox.closest('[data-stores-for]');
@@ -674,6 +717,11 @@ export async function renderAdmin(app) {
         const uid = swrap.dataset.storesFor;
         for (let i = userStores.length - 1; i >= 0; i -= 1) if (userStores[i].user_id === uid) userStores.splice(i, 1);
         ids.forEach((id) => userStores.push({ user_id: uid, store_id: id }));
+        for (let i = storeAdmins.length - 1; i >= 0; i -= 1) {
+          if (storeAdmins[i].user_id === uid && !ids.includes(Number(storeAdmins[i].store_id))) storeAdmins.splice(i, 1);
+        }
+        rememberPanelPrefs();
+        drawPanel();
       }
       return;
     }

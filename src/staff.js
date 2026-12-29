@@ -219,6 +219,16 @@ export async function adminSetStores(userId, storeIds) {
   return supabase.rpc('admin_set_stores', { p_user: userId, p_stores: storeIds });
 }
 
+// Store Admin grants, one row per person and store. Only a global Admin manages them here.
+export async function adminListStoreAdmins() {
+  return supabase.from('user_store_admins').select('user_id, store_id');
+}
+
+// Global Admin only: replace the stores where this person is Store Admin.
+export async function adminSetStoreAdmins(userId, storeIds) {
+  return supabase.rpc('admin_set_store_admins', { p_user: userId, p_stores: storeIds });
+}
+
 export async function listNotifyPrefs() {
   return supabase.rpc('recon_get_notify_prefs');
 }
