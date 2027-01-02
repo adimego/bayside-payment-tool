@@ -1,5 +1,5 @@
 // Pure helpers for the Admin user list: search, filters, and sorting.
-import { ROLES } from './recon-core.js';
+import { ROLES } from './recon-core.js?v=30c6653';
 
 export function displayName(p) {
   return String(p?.full_name || '').trim() || String(p?.email || '').trim() || 'Unnamed user';
