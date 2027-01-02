@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2027-01-01T12:09:10.389Z",
-  "source": "vAuto AI Inventory Feed (Friday, January 1, 2027)",
+  "generatedAt": "2027-01-02T12:07:32.243Z",
+  "source": "vAuto AI Inventory Feed (Saturday, January 2, 2027)",
   "count": 165,
   "vehicles": [
     {
@@ -209,7 +209,7 @@
       "type": "SUV",
       "color": "Panthera Metal",
       "interiorColor": "Black",
-      "price": 54015
+      "price": 55665
     },
     {
       "stock": "VG073354",
@@ -226,7 +226,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 55185,
+      "price": 56835,
       "photo": "assets/thumbs/kia/VG073354.jpg"
     },
     {
@@ -244,7 +244,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Gray",
-      "price": 43750,
+      "price": 45400,
       "photo": "assets/thumbs/kia/VG514770.jpg"
     },
     {
@@ -262,7 +262,7 @@
       "type": "SUV",
       "color": "Panthera Metal",
       "interiorColor": "Black",
-      "price": 34100,
+      "price": 35750,
       "photo": "assets/thumbs/kia/VG516500.jpg"
     },
     {
@@ -280,7 +280,7 @@
       "type": "Car",
       "color": "Morning Haze",
       "interiorColor": "Gray",
-      "price": 22885,
+      "price": 24535,
       "photo": "assets/thumbs/kia/VE458903.jpg"
     },
     {
@@ -298,7 +298,7 @@
       "type": "Car",
       "color": "Interstellar Gray",
       "interiorColor": "Black",
-      "price": 30195,
+      "price": 31845,
       "photo": "assets/thumbs/kia/V5555663.jpg"
     },
     {
@@ -316,7 +316,7 @@
       "type": "Car",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 29580,
+      "price": 31230,
       "photo": "assets/thumbs/kia/V5561756.jpg"
     },
     {
@@ -334,7 +334,7 @@
       "type": "Van",
       "color": "Deep Chroma Blue",
       "interiorColor": "Taupe/Off-Black",
-      "price": 38450,
+      "price": 40100,
       "photo": "assets/thumbs/kia/V6863526.jpg"
     },
     {
@@ -352,7 +352,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 29380
+      "price": 31030
     },
     {
       "stock": "SG659152A",
@@ -387,7 +387,7 @@
       "type": "Car",
       "color": "Interstellar Gray",
       "interiorColor": "Gray",
-      "price": 22885,
+      "price": 24535,
       "photo": "assets/thumbs/kia/VE459125.jpg"
     },
     {
@@ -405,7 +405,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 24885,
+      "price": 26535,
       "photo": "assets/thumbs/kia/VE458026.jpg"
     },
     {
@@ -423,7 +423,7 @@
       "type": "SUV",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 46180
+      "price": 47830
     },
     {
       "stock": "V6682946",
@@ -440,7 +440,7 @@
       "type": "Van",
       "color": "Deep Chroma Blue",
       "interiorColor": "Taupe/Off-Black",
-      "price": 40650
+      "price": 42300
     },
     {
       "stock": "V6245920",
@@ -457,7 +457,7 @@
       "type": "Van",
       "color": "Iceberg Green",
       "interiorColor": "Off-Black",
-      "price": 43570,
+      "price": 45220,
       "photo": "assets/thumbs/kia/V6245920.jpg"
     },
     {
@@ -475,7 +475,7 @@
       "type": "Van",
       "color": "Ceramic Silver",
       "interiorColor": "Taupe/Off-Black",
-      "price": 38945
+      "price": 40595
     },
     {
       "stock": "NG281140",
@@ -510,7 +510,7 @@
       "type": "SUV",
       "color": "Pale Gray",
       "interiorColor": "Gray",
-      "price": 46675,
+      "price": 48325,
       "photo": "assets/thumbs/kia/V5583363.jpg"
     },
     {
@@ -528,7 +528,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Taupe/Off-Black",
-      "price": 38945
+      "price": 40595
     },
     {
       "stock": "V5561379",
@@ -545,7 +545,7 @@
       "type": "Car",
       "color": "Interstellar Gray",
       "interiorColor": "Black",
-      "price": 29380,
+      "price": 31030,
       "photo": "assets/thumbs/kia/V5561379.jpg"
     },
     {
@@ -563,7 +563,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 29085,
+      "price": 30735,
       "photo": "assets/thumbs/kia/V5559582.jpg"
     },
     {
@@ -599,7 +599,7 @@
       "type": "SUV",
       "color": "Panthera Metal Matte",
       "interiorColor": "Black",
-      "price": 38525,
+      "price": 40175,
       "photo": "assets/thumbs/kia/VG504206.jpg"
     },
     {
@@ -617,7 +617,7 @@
       "type": "SUV",
       "color": "Panthera Metal",
       "interiorColor": "Black",
-      "price": 45875,
+      "price": 47525,
       "photo": "assets/thumbs/kia/VG515134.jpg"
     },
     {
@@ -635,7 +635,7 @@
       "type": "SUV",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 46305,
+      "price": 47955,
       "photo": "assets/thumbs/kia/VG065475.jpg"
     },
     {
@@ -653,7 +653,7 @@
       "type": "SUV",
       "color": "Panthera Metal",
       "interiorColor": "Gray",
-      "price": 42330,
+      "price": 43980,
       "photo": "assets/thumbs/kia/VG515343.jpg"
     },
     {
@@ -671,7 +671,7 @@
       "type": "SUV",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 46445,
+      "price": 48095,
       "photo": "assets/thumbs/kia/VG072644.jpg"
     },
     {
@@ -707,7 +707,7 @@
       "type": "SUV",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 32600,
+      "price": 34250,
       "photo": "assets/thumbs/kia/VY019581.jpg"
     },
     {
@@ -725,7 +725,7 @@
       "type": "SUV",
       "color": "Frost Blue",
       "interiorColor": "Gray",
-      "price": 25955,
+      "price": 27605,
       "photo": "assets/thumbs/kia/V7089590.jpg"
     },
     {
@@ -761,7 +761,7 @@
       "type": "Car",
       "color": "Currant Red",
       "interiorColor": "Black",
-      "price": 20935,
+      "price": 22285,
       "photo": "assets/thumbs/kia/VE445584.jpg"
     },
     {
@@ -779,7 +779,7 @@
       "type": "Van",
       "color": "Iceberg Green",
       "interiorColor": "Off-Black",
-      "price": 50738,
+      "price": 52088,
       "photo": "assets/thumbs/kia/V6209455.jpg"
     },
     {
@@ -815,7 +815,7 @@
       "type": "SUV",
       "color": "Interstellar Gray",
       "interiorColor": "Black/Gray",
-      "price": 27400,
+      "price": 28000,
       "photo": "assets/thumbs/kia/V5057278.jpg"
     },
     {
@@ -833,7 +833,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 45500,
+      "price": 46100,
       "photo": "assets/thumbs/kia/VG507628.jpg"
     },
     {
@@ -851,7 +851,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 35000,
+      "price": 35600,
       "photo": "assets/thumbs/kia/VG501208.jpg"
     },
     {
@@ -869,7 +869,7 @@
       "type": "SUV",
       "color": "Iceberg Green",
       "interiorColor": "Black/Gray",
-      "price": 27600,
+      "price": 28200,
       "photo": "assets/thumbs/kia/V7088426.jpg"
     },
     {
@@ -941,7 +941,7 @@
       "type": "SUV",
       "color": "Midnight Lake Blue",
       "interiorColor": "Black",
-      "price": 36175,
+      "price": 37275,
       "photo": "assets/thumbs/kia/VG501988.jpg"
     },
     {
@@ -959,7 +959,7 @@
       "type": "SUV",
       "color": "Heritage Blue",
       "interiorColor": "Black",
-      "price": 36585,
+      "price": 37185,
       "photo": "assets/thumbs/kia/VY024629.jpg"
     },
     {
@@ -977,7 +977,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 36584,
+      "price": 37184,
       "photo": "assets/thumbs/kia/VG499899.jpg"
     },
     {
@@ -995,7 +995,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 56984,
+      "price": 57584,
       "photo": "assets/thumbs/kia/VG077472.jpg"
     },
     {
@@ -1013,7 +1013,7 @@
       "type": "Van",
       "color": "Deep Chroma Blue",
       "interiorColor": "Off-Black",
-      "price": 42500,
+      "price": 43100,
       "photo": "assets/thumbs/kia/V6239157.jpg"
     },
     {
@@ -1031,7 +1031,7 @@
       "type": "SUV",
       "color": "Panthera Metal",
       "interiorColor": "Black",
-      "price": 36017,
+      "price": 36617,
       "photo": "assets/thumbs/kia/VG507877.jpg"
     },
     {
@@ -1049,7 +1049,7 @@
       "type": "Car",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 32500,
+      "price": 33100,
       "photo": "assets/thumbs/kia/V5556599.jpg"
     },
     {
@@ -1067,7 +1067,7 @@
       "type": "SUV",
       "color": "Black Jade Green",
       "interiorColor": "Gray",
-      "price": 44042,
+      "price": 44642,
       "photo": "assets/thumbs/kia/VG511575.jpg"
     },
     {
@@ -1085,7 +1085,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 28600,
+      "price": 29200,
       "photo": "assets/thumbs/kia/V5555042.jpg"
     },
     {
@@ -1121,7 +1121,7 @@
       "type": "SUV",
       "color": "Terrain Brown/Black Roof",
       "interiorColor": "Black",
-      "price": 27400,
+      "price": 28000,
       "photo": "assets/thumbs/kia/V7086577.jpg"
     },
     {
@@ -1139,7 +1139,7 @@
       "type": "SUV",
       "color": "Heritage Blue",
       "interiorColor": "Black",
-      "price": 33072,
+      "price": 33472,
       "photo": "assets/thumbs/kia/VY020720.jpg"
     },
     {
@@ -1175,7 +1175,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Deep Navy/Tuscan Umber",
-      "price": 55788,
+      "price": 56388,
       "photo": "assets/thumbs/kia/VG070550.jpg"
     },
     {
@@ -1193,7 +1193,7 @@
       "type": "Van",
       "color": "Ceramic Silver",
       "interiorColor": "Black",
-      "price": 36350,
+      "price": 37250,
       "photo": "assets/thumbs/kia/V6674930.jpg"
     },
     {
@@ -1211,7 +1211,7 @@
       "type": "SUV",
       "color": "Road Rider Brown/Ebony Black Roof",
       "interiorColor": "Black",
-      "price": 35700,
+      "price": 36300,
       "photo": "assets/thumbs/kia/VG497999.jpg"
     },
     {
@@ -1229,7 +1229,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 22900,
+      "price": 23300,
       "photo": "assets/thumbs/kia/VE444053.jpg"
     },
     {
@@ -1247,7 +1247,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 29800,
+      "price": 30700,
       "photo": "assets/thumbs/kia/V5549214.jpg"
     },
     {
@@ -1265,7 +1265,7 @@
       "type": "Car",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 23367,
+      "price": 24267,
       "photo": "assets/thumbs/kia/VE447272.jpg"
     },
     {
@@ -1283,7 +1283,7 @@
       "type": "Car",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 23268,
+      "price": 23868,
       "photo": "assets/thumbs/kia/VE447889.jpg"
     },
     {
@@ -1301,7 +1301,7 @@
       "type": "SUV",
       "color": "Road Rider Brown/Ebony Black Roof",
       "interiorColor": "Black",
-      "price": 35800,
+      "price": 36400,
       "photo": "assets/thumbs/kia/VG495457.jpg"
     },
     {
@@ -1337,7 +1337,7 @@
       "type": "SUV",
       "color": "Interstellar Gray",
       "interiorColor": "Subtle Gray",
-      "price": 33285,
+      "price": 33685,
       "photo": "assets/thumbs/kia/VE008368.jpg"
     },
     {
@@ -1355,7 +1355,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 24800,
+      "price": 25200,
       "photo": "assets/thumbs/kia/VE452243.jpg"
     },
     {
@@ -1373,7 +1373,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 28000,
+      "price": 28400,
       "photo": "assets/thumbs/kia/VG493611.jpg"
     },
     {
@@ -1391,7 +1391,7 @@
       "type": "SUV",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 29500,
+      "price": 29900,
       "photo": "assets/thumbs/kia/VG489364.jpg"
     },
     {
@@ -1409,7 +1409,7 @@
       "type": "SUV",
       "color": "Frost Blue/Black Roof",
       "interiorColor": "Black",
-      "price": 28000,
+      "price": 28400,
       "photo": "assets/thumbs/kia/V7079417.jpg"
     },
     {
@@ -1427,7 +1427,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Off-Black",
-      "price": 52477,
+      "price": 52877,
       "photo": "assets/thumbs/kia/V6236363.jpg"
     },
     {
@@ -1445,7 +1445,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Off-Black",
-      "price": 45800,
+      "price": 46200,
       "photo": "assets/thumbs/kia/V6676391.jpg"
     },
     {
@@ -1463,7 +1463,7 @@
       "type": "Car",
       "color": "Interstellar Gray",
       "interiorColor": "Black",
-      "price": 29700,
+      "price": 30100,
       "photo": "assets/thumbs/kia/V5552576.jpg"
     },
     {
@@ -1481,7 +1481,7 @@
       "type": "SUV",
       "color": "Heritage Blue",
       "interiorColor": "Black",
-      "price": 33850,
+      "price": 34250,
       "photo": "assets/thumbs/kia/VY004570.jpg"
     },
     {
@@ -1499,7 +1499,7 @@
       "type": "Car",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 33840,
+      "price": 34240,
       "photo": "assets/thumbs/kia/V5541885.jpg"
     },
     {
@@ -1517,7 +1517,7 @@
       "type": "SUV",
       "color": "Road Rider Brown/Ebony Black Roof",
       "interiorColor": "Black",
-      "price": 33804,
+      "price": 34704,
       "photo": "assets/thumbs/kia/VG492225.jpg"
     },
     {
@@ -1535,7 +1535,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 56400,
+      "price": 57300,
       "photo": "assets/thumbs/kia/VG070815.jpg"
     },
     {
@@ -1553,7 +1553,7 @@
       "type": "Van",
       "color": "Aurora Black Pearl",
       "interiorColor": "Tuscan Umber/Off-Black",
-      "price": 45830,
+      "price": 46730,
       "photo": "assets/thumbs/kia/V6673708.jpg"
     },
     {
@@ -1571,7 +1571,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 27500,
+      "price": 28400,
       "photo": "assets/thumbs/kia/VE420599.jpg"
     },
     {
@@ -1607,7 +1607,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 36602,
+      "price": 37502,
       "photo": "assets/thumbs/kia/VG493353.jpg"
     },
     {
@@ -1625,7 +1625,7 @@
       "type": "SUV",
       "color": "Runway Red",
       "interiorColor": "Black",
-      "price": 29335,
+      "price": 30235,
       "photo": "assets/thumbs/kia/VG482164.jpg"
     },
     {
@@ -1643,7 +1643,7 @@
       "type": "SUV",
       "color": "Midnight Lake Blue",
       "interiorColor": "Black",
-      "price": 31100,
+      "price": 32000,
       "photo": "assets/thumbs/kia/TG490031.jpg"
     },
     {
@@ -1661,7 +1661,7 @@
       "type": "SUV",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 27734,
+      "price": 28634,
       "photo": "assets/thumbs/kia/V7552062.jpg"
     },
     {
@@ -1679,7 +1679,7 @@
       "type": "SUV",
       "color": "Wolf Gray/Ebony Black Roof",
       "interiorColor": "Black",
-      "price": 38729,
+      "price": 39629,
       "photo": "assets/thumbs/kia/VG487034.jpg"
     },
     {
@@ -1697,7 +1697,7 @@
       "type": "Car",
       "color": "Steel Matte Gray",
       "interiorColor": "Black",
-      "price": 29300,
+      "price": 30200,
       "photo": "assets/thumbs/kia/V5546850.jpg"
     },
     {
@@ -1715,7 +1715,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 28650,
+      "price": 29550,
       "photo": "assets/thumbs/kia/VG486949.jpg"
     },
     {
@@ -1733,7 +1733,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 30725,
+      "price": 31625,
       "photo": "assets/thumbs/kia/VG479354.jpg"
     },
     {
@@ -1751,7 +1751,7 @@
       "type": "SUV",
       "color": "Iceberg Green",
       "interiorColor": "Gray",
-      "price": 27350,
+      "price": 27950,
       "photo": "assets/thumbs/kia/V7054227.jpg"
     },
     {
@@ -1769,7 +1769,7 @@
       "type": "SUV",
       "color": "Frost Blue",
       "interiorColor": "Black/Gray",
-      "price": 31300,
+      "price": 31700,
       "photo": "assets/thumbs/kia/V7054501.jpg"
     },
     {
@@ -1823,7 +1823,7 @@
       "type": "SUV",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black/Gray",
-      "price": 29484,
+      "price": 29884,
       "photo": "assets/thumbs/kia/V5010696.jpg"
     },
     {
@@ -1841,7 +1841,7 @@
       "type": "SUV",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 29977,
+      "price": 30877,
       "photo": "assets/thumbs/kia/V5036947.jpg"
     },
     {
@@ -1859,7 +1859,7 @@
       "type": "SUV",
       "color": "Runway Red",
       "interiorColor": "Black",
-      "price": 29700,
+      "price": 30300,
       "photo": "assets/thumbs/kia/VG479064.jpg"
     },
     {
@@ -1877,7 +1877,7 @@
       "type": "SUV",
       "color": "Pale Gray",
       "interiorColor": "Gray",
-      "price": 27900,
+      "price": 28500,
       "photo": "assets/thumbs/kia/V5032460.jpg"
     },
     {
@@ -1895,7 +1895,7 @@
       "type": "Van",
       "color": "Iceberg Green",
       "interiorColor": "Off-Black",
-      "price": 45000,
+      "price": 45600,
       "photo": "assets/thumbs/kia/V6672810.jpg"
     },
     {
@@ -1913,7 +1913,7 @@
       "type": "Car",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 26500,
+      "price": 26900,
       "photo": "assets/thumbs/kia/V5531027.jpg"
     },
     {
@@ -1931,7 +1931,7 @@
       "type": "Van",
       "color": "Aurora Black Pearl",
       "interiorColor": "Off-Black",
-      "price": 45000,
+      "price": 45600,
       "photo": "assets/thumbs/kia/V6671609.jpg"
     },
     {
@@ -1949,7 +1949,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 57350,
+      "price": 57950,
       "photo": "assets/thumbs/kia/VG061287.jpg"
     },
     {
@@ -1967,7 +1967,7 @@
       "type": "Car",
       "color": "Currant Red",
       "interiorColor": "Gray",
-      "price": 21500,
+      "price": 22100,
       "photo": "assets/thumbs/kia/TE413796.jpg"
     },
     {
@@ -1985,7 +1985,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 57288,
+      "price": 57688,
       "photo": "assets/thumbs/kia/VG061176.jpg"
     },
     {
@@ -2003,7 +2003,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 56400,
+      "price": 57300,
       "photo": "assets/thumbs/kia/VG061275.jpg"
     },
     {
@@ -2021,7 +2021,7 @@
       "type": "Car",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 22450,
+      "price": 22850,
       "photo": "assets/thumbs/kia/TE416126.jpg"
     },
     {
@@ -2039,7 +2039,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 56800,
+      "price": 57700,
       "photo": "assets/thumbs/kia/VG061154.jpg"
     },
     {
@@ -2057,7 +2057,7 @@
       "type": "Car",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 30200,
+      "price": 30600,
       "photo": "assets/thumbs/kia/V5533042.jpg"
     },
     {
@@ -2075,7 +2075,7 @@
       "type": "Car",
       "color": "Currant Red",
       "interiorColor": "Gray",
-      "price": 21900,
+      "price": 22800,
       "photo": "assets/thumbs/kia/TE413192.jpg"
     },
     {
@@ -2093,7 +2093,7 @@
       "type": "Van",
       "color": "Iceberg Green",
       "interiorColor": "Taupe/Off-Black",
-      "price": 40000,
+      "price": 41100,
       "photo": "assets/thumbs/kia/V6668049.jpg"
     },
     {
@@ -2111,26 +2111,8 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 28050,
+      "price": 29150,
       "photo": "assets/thumbs/kia/TG491496.jpg"
-    },
-    {
-      "stock": "VG051894",
-      "vin": "5XYPCES19VG051894",
-      "name": "2027 Kia Telluride X-Line EX",
-      "year": 2027,
-      "make": "Kia",
-      "model": "Telluride",
-      "trim": "X-Line EX",
-      "condition": "New",
-      "certified": false,
-      "odometer": 9,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Terrain Brown Matte",
-      "interiorColor": "Black",
-      "price": 46800,
-      "photo": "assets/thumbs/kia/VG051894.jpg"
     },
     {
       "stock": "TG492059",
@@ -2147,7 +2129,7 @@
       "type": "SUV",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 30500,
+      "price": 31600,
       "photo": "assets/thumbs/kia/TG492059.jpg"
     },
     {
@@ -2165,8 +2147,26 @@
       "type": "SUV",
       "color": "Panthera Metal",
       "interiorColor": "Black",
-      "price": 32200,
+      "price": 32600,
       "photo": "assets/thumbs/kia/VG479154.jpg"
+    },
+    {
+      "stock": "VG051894",
+      "vin": "5XYPCES19VG051894",
+      "name": "2027 Kia Telluride X-Line EX",
+      "year": 2027,
+      "make": "Kia",
+      "model": "Telluride",
+      "trim": "X-Line EX",
+      "condition": "New",
+      "certified": false,
+      "odometer": 9,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Terrain Brown Matte",
+      "interiorColor": "Black",
+      "price": 47200,
+      "photo": "assets/thumbs/kia/VG051894.jpg"
     },
     {
       "stock": "V6668389",
@@ -2183,7 +2183,7 @@
       "type": "Van",
       "color": "Iceberg Green",
       "interiorColor": "Off-Black",
-      "price": 45000,
+      "price": 45900,
       "photo": "assets/thumbs/kia/V6668389.jpg"
     },
     {
@@ -2201,7 +2201,7 @@
       "type": "Van",
       "color": "Aurora Black Pearl",
       "interiorColor": "Tuscan Umber/Off-Black",
-      "price": 48900,
+      "price": 49300,
       "photo": "assets/thumbs/kia/V6210798.jpg"
     },
     {
@@ -2219,44 +2219,8 @@
       "type": "SUV",
       "color": "Interstellar Gray",
       "interiorColor": "Black",
-      "price": 35500,
+      "price": 36400,
       "photo": "assets/thumbs/kia/T5557247.jpg"
-    },
-    {
-      "stock": "V5533709",
-      "vin": "KNAG64J73V5533709",
-      "name": "2027 Kia K5 GT-Line",
-      "year": 2027,
-      "make": "Kia",
-      "model": "K5",
-      "trim": "GT-Line",
-      "condition": "New",
-      "certified": false,
-      "odometer": 10,
-      "body": "4D Sedan",
-      "type": "Car",
-      "color": "Yacht Blue",
-      "interiorColor": "Black",
-      "price": 31679,
-      "photo": "assets/thumbs/kia/V5533709.jpg"
-    },
-    {
-      "stock": "V6202117",
-      "vin": "KNDNE5KA1V6202117",
-      "name": "2027 Kia Carnival Hybrid SX",
-      "year": 2027,
-      "make": "Kia",
-      "model": "Carnival",
-      "trim": "Hybrid SX",
-      "condition": "New",
-      "certified": false,
-      "odometer": 9,
-      "body": "4D Passenger Van",
-      "type": "Van",
-      "color": "Astra Blue Tuscan",
-      "interiorColor": "Umber/Off-Black",
-      "price": 48200,
-      "photo": "assets/thumbs/kia/V6202117.jpg"
     },
     {
       "stock": "V6215457",
@@ -2273,7 +2237,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Taupe/Off-Black",
-      "price": 42150,
+      "price": 43050,
       "photo": "assets/thumbs/kia/V6215457.jpg"
     },
     {
@@ -2291,26 +2255,44 @@
       "type": "Van",
       "color": "Astra Blue Tuscan",
       "interiorColor": "Umber/Off-Black",
-      "price": 48100,
+      "price": 49000,
       "photo": "assets/thumbs/kia/V6215208.jpg"
     },
     {
-      "stock": "TG488758",
-      "vin": "5XYRG4JC6TG488758",
-      "name": "2026 Kia Sorento LX",
-      "year": 2026,
+      "stock": "V5533709",
+      "vin": "KNAG64J73V5533709",
+      "name": "2027 Kia K5 GT-Line",
+      "year": 2027,
       "make": "Kia",
-      "model": "Sorento",
-      "trim": "LX",
+      "model": "K5",
+      "trim": "GT-Line",
       "condition": "New",
       "certified": false,
-      "odometer": 8,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Glacial White Pearl",
+      "odometer": 10,
+      "body": "4D Sedan",
+      "type": "Car",
+      "color": "Yacht Blue",
       "interiorColor": "Black",
-      "price": 27500,
-      "photo": "assets/thumbs/kia/TG488758.jpg"
+      "price": 32579,
+      "photo": "assets/thumbs/kia/V5533709.jpg"
+    },
+    {
+      "stock": "V6202117",
+      "vin": "KNDNE5KA1V6202117",
+      "name": "2027 Kia Carnival Hybrid SX",
+      "year": 2027,
+      "make": "Kia",
+      "model": "Carnival",
+      "trim": "Hybrid SX",
+      "condition": "New",
+      "certified": false,
+      "odometer": 9,
+      "body": "4D Passenger Van",
+      "type": "Van",
+      "color": "Astra Blue Tuscan",
+      "interiorColor": "Umber/Off-Black",
+      "price": 49100,
+      "photo": "assets/thumbs/kia/V6202117.jpg"
     },
     {
       "stock": "VG054027",
@@ -2327,80 +2309,26 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 51260,
+      "price": 52160,
       "photo": "assets/thumbs/kia/VG054027.jpg"
     },
     {
-      "stock": "V6668803",
-      "vin": "KNDNC5K33V6668803",
-      "name": "2027 Kia Carnival EX",
-      "year": 2027,
-      "make": "Kia",
-      "model": "Carnival",
-      "trim": "EX",
-      "condition": "New",
-      "certified": false,
-      "odometer": 9,
-      "body": "4D Passenger Van",
-      "type": "Van",
-      "color": "Panthera Metal",
-      "interiorColor": "Off-Black",
-      "price": 40600,
-      "photo": "assets/thumbs/kia/V6668803.jpg"
-    },
-    {
-      "stock": "V5027745",
-      "vin": "KNDEC3D30V5027745",
-      "name": "2027 Kia Seltos EX",
-      "year": 2027,
-      "make": "Kia",
-      "model": "Seltos",
-      "trim": "EX",
-      "condition": "New",
-      "certified": false,
-      "odometer": 9,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Snow White Pearl",
-      "interiorColor": "Black/Gray",
-      "price": 29757,
-      "photo": "assets/thumbs/kia/V5027745.jpg"
-    },
-    {
-      "stock": "TG492803",
-      "vin": "5XYRLDJC0TG492803",
-      "name": "2026 Kia Sorento S",
+      "stock": "TG488758",
+      "vin": "5XYRG4JC6TG488758",
+      "name": "2026 Kia Sorento LX",
       "year": 2026,
       "make": "Kia",
       "model": "Sorento",
-      "trim": "S",
+      "trim": "LX",
       "condition": "New",
       "certified": false,
-      "odometer": 14,
+      "odometer": 8,
       "body": "4D Sport Utility",
       "type": "SUV",
-      "color": "Ebony Black",
+      "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 31800,
-      "photo": "assets/thumbs/kia/TG492803.jpg"
-    },
-    {
-      "stock": "V6668592",
-      "vin": "KNDNE5K32V6668592",
-      "name": "2027 Kia Carnival SX Prestige",
-      "year": 2027,
-      "make": "Kia",
-      "model": "Carnival",
-      "trim": "SX Prestige",
-      "condition": "New",
-      "certified": false,
-      "odometer": 10,
-      "body": "4D Passenger Van",
-      "type": "Van",
-      "color": "Iceberg Green",
-      "interiorColor": "Off-Black",
-      "price": 50000,
-      "photo": "assets/thumbs/kia/V6668592.jpg"
+      "price": 28400,
+      "photo": "assets/thumbs/kia/TG488758.jpg"
     },
     {
       "stock": "V5021802",
@@ -2417,26 +2345,80 @@
       "type": "SUV",
       "color": "Interstellar Gray",
       "interiorColor": "Black/Gray",
-      "price": 25300,
+      "price": 26200,
       "photo": "assets/thumbs/kia/V5021802.jpg"
     },
     {
-      "stock": "TE397582",
-      "vin": "3KPFX5DE7TE397582",
-      "name": "2026 Kia K4 EX",
-      "year": 2026,
+      "stock": "V6668592",
+      "vin": "KNDNE5K32V6668592",
+      "name": "2027 Kia Carnival SX Prestige",
+      "year": 2027,
       "make": "Kia",
-      "model": "K4",
+      "model": "Carnival",
+      "trim": "SX Prestige",
+      "condition": "New",
+      "certified": false,
+      "odometer": 10,
+      "body": "4D Passenger Van",
+      "type": "Van",
+      "color": "Iceberg Green",
+      "interiorColor": "Off-Black",
+      "price": 50900,
+      "photo": "assets/thumbs/kia/V6668592.jpg"
+    },
+    {
+      "stock": "V5027745",
+      "vin": "KNDEC3D30V5027745",
+      "name": "2027 Kia Seltos EX",
+      "year": 2027,
+      "make": "Kia",
+      "model": "Seltos",
       "trim": "EX",
       "condition": "New",
       "certified": false,
-      "odometer": 15,
-      "body": "4D Hatchback",
-      "type": "Car",
-      "color": "Currant Red",
+      "odometer": 9,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Snow White Pearl",
+      "interiorColor": "Black/Gray",
+      "price": 30657,
+      "photo": "assets/thumbs/kia/V5027745.jpg"
+    },
+    {
+      "stock": "V6668803",
+      "vin": "KNDNC5K33V6668803",
+      "name": "2027 Kia Carnival EX",
+      "year": 2027,
+      "make": "Kia",
+      "model": "Carnival",
+      "trim": "EX",
+      "condition": "New",
+      "certified": false,
+      "odometer": 9,
+      "body": "4D Passenger Van",
+      "type": "Van",
+      "color": "Panthera Metal",
+      "interiorColor": "Off-Black",
+      "price": 41500,
+      "photo": "assets/thumbs/kia/V6668803.jpg"
+    },
+    {
+      "stock": "TG492803",
+      "vin": "5XYRLDJC0TG492803",
+      "name": "2026 Kia Sorento S",
+      "year": 2026,
+      "make": "Kia",
+      "model": "Sorento",
+      "trim": "S",
+      "condition": "New",
+      "certified": false,
+      "odometer": 14,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 22488,
-      "photo": "assets/thumbs/kia/TE397582.jpg"
+      "price": 32700,
+      "photo": "assets/thumbs/kia/TG492803.jpg"
     },
     {
       "stock": "V6663454",
@@ -2453,7 +2435,7 @@
       "type": "Van",
       "color": "Panthera Metal",
       "interiorColor": "Off-Black",
-      "price": 40400,
+      "price": 41300,
       "photo": "assets/thumbs/kia/V6663454.jpg"
     },
     {
@@ -2471,8 +2453,26 @@
       "type": "Van",
       "color": "Ivory Silver",
       "interiorColor": "Off-Black",
-      "price": 40200,
+      "price": 41100,
       "photo": "assets/thumbs/kia/V6663303.jpg"
+    },
+    {
+      "stock": "TE397582",
+      "vin": "3KPFX5DE7TE397582",
+      "name": "2026 Kia K4 EX",
+      "year": 2026,
+      "make": "Kia",
+      "model": "K4",
+      "trim": "EX",
+      "condition": "New",
+      "certified": false,
+      "odometer": 15,
+      "body": "4D Hatchback",
+      "type": "Car",
+      "color": "Currant Red",
+      "interiorColor": "Black",
+      "price": 23388,
+      "photo": "assets/thumbs/kia/TE397582.jpg"
     },
     {
       "stock": "V6665114",
@@ -2489,7 +2489,7 @@
       "type": "Van",
       "color": "Ivory Silver",
       "interiorColor": "Off-Black",
-      "price": 39230,
+      "price": 40130,
       "photo": "assets/thumbs/kia/V6665114.jpg"
     },
     {
@@ -2507,7 +2507,7 @@
       "type": "SUV",
       "color": "Panthera Metal",
       "interiorColor": "Black",
-      "price": 26055,
+      "price": 26955,
       "photo": "assets/thumbs/kia/TG489888.jpg"
     },
     {
@@ -2525,7 +2525,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Taupe/Off-Black",
-      "price": 36350,
+      "price": 36750,
       "photo": "assets/thumbs/kia/V6665570.jpg"
     },
     {
@@ -2543,7 +2543,7 @@
       "type": "SUV",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 27881,
+      "price": 28781,
       "photo": "assets/thumbs/kia/VY005150.jpg"
     },
     {
@@ -2561,7 +2561,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 55410,
+      "price": 56310,
       "photo": "assets/thumbs/kia/VG044222.jpg"
     },
     {
@@ -2579,7 +2579,7 @@
       "type": "SUV",
       "color": "Snow White Pearl",
       "interiorColor": "Gray",
-      "price": 24392,
+      "price": 25292,
       "photo": "assets/thumbs/kia/V5022828.jpg"
     },
     {
@@ -2597,7 +2597,7 @@
       "type": "Car",
       "color": "Aurora Black Pearl",
       "interiorColor": "Black",
-      "price": 27380,
+      "price": 28280,
       "photo": "assets/thumbs/kia/TE397128.jpg"
     },
     {
@@ -2615,7 +2615,7 @@
       "type": "Van",
       "color": "Astra Blue",
       "interiorColor": "Black",
-      "price": 49850,
+      "price": 50750,
       "photo": "assets/thumbs/kia/V6653309.jpg"
     },
     {
@@ -2651,7 +2651,7 @@
       "type": "Van",
       "color": "Deep Chroma Blue",
       "interiorColor": "Off-Black",
-      "price": 40550,
+      "price": 41450,
       "photo": "assets/thumbs/kia/V6662842.jpg"
     },
     {
@@ -2669,7 +2669,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 49300,
+      "price": 50200,
       "photo": "assets/thumbs/kia/V6655876.jpg"
     },
     {
@@ -2687,7 +2687,7 @@
       "type": "Van",
       "color": "Aurora Black Pearl",
       "interiorColor": "Off-Black",
-      "price": 44650,
+      "price": 45750,
       "photo": "assets/thumbs/kia/V6661222.jpg"
     },
     {
@@ -2705,7 +2705,7 @@
       "type": "Car",
       "color": "Wolf Gray",
       "interiorColor": "Black",
-      "price": 27250,
+      "price": 28150,
       "photo": "assets/thumbs/kia/T5520275.jpg"
     },
     {
@@ -2723,7 +2723,7 @@
       "type": "Van",
       "color": "Ceramic Silver",
       "interiorColor": "Black",
-      "price": 50050,
+      "price": 50950,
       "photo": "assets/thumbs/kia/V6653180.jpg"
     },
     {
@@ -2741,7 +2741,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 49950,
+      "price": 51800,
       "photo": "assets/thumbs/kia/V6653185.jpg"
     },
     {
@@ -2759,7 +2759,7 @@
       "type": "SUV",
       "color": "Snow White Pearl",
       "interiorColor": "Black",
-      "price": 29750,
+      "price": 30150,
       "photo": "assets/thumbs/kia/VY000536.jpg"
     },
     {
@@ -2777,7 +2777,7 @@
       "type": "Van",
       "color": "Snow White Pearl",
       "interiorColor": "Off-Black",
-      "price": 48500,
+      "price": 48900,
       "photo": "assets/thumbs/kia/V6196237.jpg"
     },
     {
@@ -2795,8 +2795,26 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 54300,
+      "price": 55200,
       "photo": "assets/thumbs/kia/VG032819.jpg"
+    },
+    {
+      "stock": "TG481786",
+      "vin": "5XYRLDJC4TG481786",
+      "name": "2026 Kia Sorento S",
+      "year": 2026,
+      "make": "Kia",
+      "model": "Sorento",
+      "trim": "S",
+      "condition": "New",
+      "certified": false,
+      "odometer": 7,
+      "body": "4D Sport Utility",
+      "type": "SUV",
+      "color": "Glacial White Pearl",
+      "interiorColor": "Black",
+      "price": 34600,
+      "photo": "assets/thumbs/kia/TG481786.jpg"
     },
     {
       "stock": "GPE12813",
@@ -2817,24 +2835,6 @@
       "photo": "assets/thumbs/kia/GPE12813.jpg"
     },
     {
-      "stock": "TG481786",
-      "vin": "5XYRLDJC4TG481786",
-      "name": "2026 Kia Sorento S",
-      "year": 2026,
-      "make": "Kia",
-      "model": "Sorento",
-      "trim": "S",
-      "condition": "New",
-      "certified": false,
-      "odometer": 7,
-      "body": "4D Sport Utility",
-      "type": "SUV",
-      "color": "Glacial White Pearl",
-      "interiorColor": "Black",
-      "price": 33700,
-      "photo": "assets/thumbs/kia/TG481786.jpg"
-    },
-    {
       "stock": "V7420075",
       "vin": "KNDPZDDH0V7420075",
       "name": "2027 Kia Sportage Plug-In Hybrid X-Line Prestige",
@@ -2849,7 +2849,7 @@
       "type": "SUV",
       "color": "Heritage Blue",
       "interiorColor": "Black",
-      "price": 45500,
+      "price": 46400,
       "photo": "assets/thumbs/kia/V7420075.jpg"
     },
     {
@@ -2867,7 +2867,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Black",
-      "price": 28500,
+      "price": 29400,
       "photo": "assets/thumbs/kia/TG446436.jpg"
     },
     {
@@ -2885,7 +2885,7 @@
       "type": "SUV",
       "color": "Ebony Black",
       "interiorColor": "Black",
-      "price": 32400,
+      "price": 33300,
       "photo": "assets/thumbs/kia/TG469940.jpg"
     },
     {
@@ -2921,7 +2921,7 @@
       "type": "SUV",
       "color": "Mineral Blue",
       "interiorColor": "Medium Gray",
-      "price": 33885,
+      "price": 34985,
       "photo": "assets/thumbs/kia/T5351047.jpg"
     },
     {
@@ -2939,7 +2939,7 @@
       "type": "SUV",
       "color": "Panthera Metal Matte",
       "interiorColor": "Black",
-      "price": 32400,
+      "price": 33000,
       "photo": "assets/thumbs/kia/TG430148.jpg"
     },
     {
@@ -2957,7 +2957,7 @@
       "type": "SUV",
       "color": "Glacial White Pearl",
       "interiorColor": "Gray",
-      "price": 33149,
+      "price": 34249,
       "photo": "assets/thumbs/kia/TG455454.jpg"
     }
   ]

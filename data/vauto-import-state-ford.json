@@ -1,9 +1,9 @@
 {
-  "messageId": "<7Sqo9UrYQtiIW9o4BaHTFw@geopod-ismtpd-109>",
-  "importedAt": "2027-01-01T12:07:02.891119+00:00",
+  "messageId": "<N3XRLtBWTJiEbfNimVwDIQ@geopod-ismtpd-120>",
+  "importedAt": "2027-01-02T12:05:28.308649+00:00",
   "subject": "AI Inventory Feed - Ford - Bayside Ford - PDF",
-  "sentAt": "Fri, 01 Jan 2027 11:50:14 +0000 (UTC)",
-  "filename": "AI Inventory Feed - Ford-Bayside Ford-2027-01-01-1150.pdf",
-  "count": 200,
+  "sentAt": "Sat, 02 Jan 2027 11:50:13 +0000 (UTC)",
+  "filename": "AI Inventory Feed - Ford-Bayside Ford-2027-01-02-1150.pdf",
+  "count": 201,
   "status": "imported"
 }
